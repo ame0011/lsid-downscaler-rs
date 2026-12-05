@@ -1,0 +1,8 @@
+[package]
+name = "lsid-downscaler-rs"
+version = "0.1.0"
+edition = "2024"
+keywords = [ "graphics", "image" ]
+categories = [ "science", "multimedia::images" ]
+
+[dependencies]
