@@ -10,6 +10,7 @@ pub mod cooccurrence;
 pub mod data;
 pub mod error;
 pub mod geometry;
+pub mod guide;
 
 pub use data::{LinearImage, Options, Timings};
 pub use error::{Error, Result};
