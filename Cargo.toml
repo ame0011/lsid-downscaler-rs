@@ -6,7 +6,7 @@ keywords = [ "graphics", "image" ]
 categories = [ "science", "multimedia::images" ]
 
 [dependencies]
-clap = "4.6.10"
+clap = { version = "4.6.10", features = ["derive"] }
 image = "0.25.10"
 lcms2 = "6.3.0"
 rayon = "1.12.0"
