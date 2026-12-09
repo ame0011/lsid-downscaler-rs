@@ -12,6 +12,8 @@ pub mod error;
 pub mod filter;
 pub mod geometry;
 pub mod guide;
+pub mod lsid;
 
 pub use data::{LinearImage, Options, Timings};
 pub use error::{Error, Result};
+pub use lsid::downscale;
