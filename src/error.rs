@@ -1,0 +1,54 @@
+//! Error types for the LSID downscaler.
+
+use std::path::PathBuf;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    /// `--scale` was not a finite number greater than 1.
+    #[error("scale must be a finite number greater than 1, got {0}")]
+    InvalidScale(f64),
+
+    /// The image is too small for the requested window size.
+    #[error("image ({width}x{height}) is too small for scale {scale}x ({window}x{window} window)")]
+    ImageTooSmall {
+        width: u32,
+        height: u32,
+        scale: f64,
+        window: u32,
+    },
+
+    /// The scale factor leaves no output pixel.
+    #[error("scale {scale}x leaves no output pixel for image ({width}x{height})")]
+    NoOutputPixels {
+        width: u32,
+        height: u32,
+        scale: f64,
+    },
+
+    /// The input file could not be read.
+    #[error("failed to read '{path}': {source}")]
+    Read {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    /// The input image could not be decoded.
+    #[error("failed to decode image: {0}")]
+    Decode(#[from] image::ImageError),
+
+    /// The output path has no supported image format.
+    #[error("unsupported output format for '{path}'")]
+    UnsupportedFormat { path: PathBuf },
+
+    /// The output image could not be encoded.
+    #[error("failed to encode image: {0}")]
+    Encode(#[source] image::ImageError),
+
+    /// An ICC color conversion failed.
+    #[error("ICC color conversion failed: {0}")]
+    Icc(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
