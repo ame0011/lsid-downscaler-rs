@@ -34,6 +34,14 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    /// The output file could not be written.
+    #[error("failed to write '{path}': {source}")]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
     /// The input image could not be decoded.
     #[error("failed to decode image: {0}")]
     Decode(#[from] image::ImageError),
