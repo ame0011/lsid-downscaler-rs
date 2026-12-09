@@ -5,6 +5,8 @@
 //! "High-Quality and Large-Scale Image Downscaling for Modern Display Devices"
 //! Suvrojit Mitra, G B Kevin Arjun, Sanjay Ghosh, arXiv:2510.24334v1, Oct 2025.
 
+pub mod color;
 pub mod error;
+pub mod geometry;
 
 pub use error::{Error, Result};
