@@ -7,7 +7,9 @@
 
 pub mod color;
 pub mod cooccurrence;
+pub mod data;
 pub mod error;
 pub mod geometry;
 
+pub use data::{LinearImage, Options, Timings};
 pub use error::{Error, Result};
