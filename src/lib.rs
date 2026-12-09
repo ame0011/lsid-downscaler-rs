@@ -9,6 +9,7 @@ pub mod color;
 pub mod cooccurrence;
 pub mod data;
 pub mod error;
+pub mod filter;
 pub mod geometry;
 pub mod guide;
 
