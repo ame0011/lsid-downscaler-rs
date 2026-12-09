@@ -6,6 +6,7 @@
 //! Suvrojit Mitra, G B Kevin Arjun, Sanjay Ghosh, arXiv:2510.24334v1, Oct 2025.
 
 pub mod color;
+pub mod cooccurrence;
 pub mod error;
 pub mod geometry;
 
