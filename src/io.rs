@@ -12,7 +12,7 @@ use std::path::Path;
 
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat};
 
-use crate::color::{icc_from_srgb, icc_to_srgb, quantize_intensity, srgb_to_linear};
+use crate::color::{icc_from_srgb, icc_to_srgb, quantize_intensity, srgb_to_linear_lut};
 use crate::data::LinearImage;
 use crate::error::{Error, Result};
 
@@ -61,10 +61,11 @@ pub fn load_image(path: &Path) -> Result<LoadedImage> {
     }
 
     let n = width * height;
+    let lut = srgb_to_linear_lut();
     let mut planes = vec![vec![0.0f64; n]; 3];
     for i in 0..n {
         for c in 0..3 {
-            planes[c][i] = srgb_to_linear(rgb[i * 3 + c] as f64 / 255.0) * 255.0;
+            planes[c][i] = lut[rgb[i * 3 + c] as usize];
         }
     }
 

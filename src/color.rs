@@ -29,6 +29,19 @@ pub fn srgb_from_linear(v: f64) -> f64 {
     }
 }
 
+/// 256-entry lookup table for the sRGB EOTF over 8-bit inputs.
+///
+/// `lut[b]` equals `srgb_to_linear(b as f64 / 255.0) * 255.0` bit for bit,
+/// so [`crate::io::load_image`] can linearise a whole image with table
+/// lookups instead of millions of `powf` calls.
+pub fn srgb_to_linear_lut() -> [f64; 256] {
+    let mut lut = [0.0f64; 256];
+    for b in 0..256 {
+        lut[b] = srgb_to_linear(b as f64 / 255.0) * 255.0;
+    }
+    lut
+}
+
 /// Quantize a linear-light value (0-255 scale) to an 8-bit display intensity.
 ///
 /// These are the integer keys the co-occurrence matrix is indexed by, so the
@@ -106,6 +119,15 @@ mod tests {
                 (got - expected).abs() <= 1e-15,
                 "srgb_to_linear({v}) = {got}, expected {expected}"
             );
+        }
+    }
+
+    #[test]
+    fn srgb_to_linear_lut_matches_function() {
+        let lut = srgb_to_linear_lut();
+        for b in 0..256usize {
+            let expected = srgb_to_linear(b as f64 / 255.0) * 255.0;
+            assert_eq!(lut[b], expected, "LUT mismatch at byte {b}");
         }
     }
 
