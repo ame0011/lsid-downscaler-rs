@@ -9,6 +9,9 @@
 //! box average in dark areas. The weighted average itself stays in linear
 //! light.
 
+use rayon::prelude::*;
+
+use crate::data::LinearImage;
 use crate::error::{Error, Result};
 
 /// sRGB transfer function (EOTF). `v` is in [0, 1].
@@ -51,6 +54,23 @@ pub fn quantize_intensity(linear: f64) -> u8 {
     let v = linear.clamp(0.0, 255.0) / 255.0;
     let srgb = srgb_from_linear(v) * 255.0;
     srgb.round_ties_even().clamp(0.0, 255.0) as u8
+}
+
+/// Quantize every plane of a linear-light image to 8-bit display intensities.
+///
+/// Each pixel is quantised independently, so the planes are processed in
+/// parallel; the result is order-stable and bit-identical to a serial loop.
+pub fn quantize_planes(image: &LinearImage) -> Vec<Vec<u8>> {
+    image
+        .planes
+        .par_iter()
+        .map(|plane| {
+            plane
+                .par_iter()
+                .map(|&v| quantize_intensity(v))
+                .collect()
+        })
+        .collect()
 }
 
 /// Convert RGB8 bytes from the color space described by an embedded ICC
