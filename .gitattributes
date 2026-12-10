@@ -1,0 +1,2 @@
+# シェルスクリプトは LF 改行を強制(core.autocrlf 設定に左右されないように)
+.githooks/* text eol=lf
