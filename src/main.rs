@@ -65,6 +65,11 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<()> {
+    // Warn before the (potentially long) downscale runs, so the user learns
+    // about the imminent overwrite without waiting for the pipeline.
+    if cli.output.exists() {
+        eprintln!("warning: the output file already exists; it will be overwritten");
+    }
     let options = Options {
         scale: cli.scale,
         alpha: cli.alpha,
