@@ -618,6 +618,7 @@ dependencies = [
  "clap",
  "image",
  "lcms2",
+ "num-traits",
  "rayon",
  "thiserror",
 ]

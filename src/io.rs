@@ -11,6 +11,7 @@ use std::io::BufWriter;
 use std::path::Path;
 
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat};
+use num_traits::{Float, NumCast};
 use rayon::prelude::*;
 
 use crate::color::{icc_from_srgb, icc_to_srgb, quantize_intensity, srgb_to_linear_lut};
@@ -18,9 +19,9 @@ use crate::data::LinearImage;
 use crate::error::{Error, Result};
 
 /// An image loaded from disk together with its embedded ICC profile, if any.
-pub struct LoadedImage {
+pub struct LoadedImage<T: Float> {
     /// Pixel data in linear light on the 0-255 scale, one plane per channel.
-    pub image: LinearImage,
+    pub image: LinearImage<T>,
     /// The embedded ICC profile, or `None` if the file had none (the data is
     /// then assumed to already be sRGB).
     pub original_icc: Option<Vec<u8>>,
@@ -28,9 +29,13 @@ pub struct LoadedImage {
 
 /// Load an image from `path` into linear-light RGB planes.
 ///
+/// The linearisation table is built in `f64` and cast into `T` once (256
+/// entries), so for `T = f64` the stored values are bit-identical to the
+/// previous implementation.
+///
 /// Any embedded ICC profile is converted to sRGB and retained in
 /// [`LoadedImage::original_icc`] so [`save_image`] can re-embed it.
-pub fn load_image(path: &Path) -> Result<LoadedImage> {
+pub fn load_image<T: Float + Send + Sync>(path: &Path) -> Result<LoadedImage<T>> {
     let reader = image::ImageReader::open(path)
         .map_err(|e| Error::Read {
             path: path.to_path_buf(),
@@ -62,11 +67,17 @@ pub fn load_image(path: &Path) -> Result<LoadedImage> {
     }
 
     let n = width * height;
+    // Build the EOTF table in f64, then cast the 256 entries into `T` once;
+    // the per-pixel work below is a plain table lookup.
     let lut = srgb_to_linear_lut();
+    let lut: Vec<T> = lut
+        .iter()
+        .map(|&v| NumCast::from(v).expect("EOTF output is within f64 range"))
+        .collect();
     // Each plane element is an independent table lookup, so channels and
     // pixels are processed in parallel; the result is bit-identical to the
     // serial loop.
-    let planes: Vec<Vec<f64>> = (0..3)
+    let planes: Vec<Vec<T>> = (0..3)
         .into_par_iter()
         .map(|c| {
             (0..n)
@@ -92,17 +103,17 @@ pub fn load_image(path: &Path) -> Result<LoadedImage> {
 /// profile (PNG and TIFF in the `image` crate), the pixels are converted into
 /// the original profile's space and the profile is re-embedded; otherwise the
 /// image is saved as sRGB and a warning is printed.
-pub fn save_image(image: &LinearImage, path: &Path, original_icc: Option<&[u8]>) -> Result<()> {
+pub fn save_image<T: Float + Send + Sync>(image: &LinearImage<T>, path: &Path, original_icc: Option<&[u8]>) -> Result<()> {
     let n = image.width * image.height;
     let mut rgb = vec![0u8; n * 3];
     // One chunk per pixel of the interleaved buffer; quantisation is
-    // independent per pixel, so the buffer is filled in parallel and the
-    // result is bit-identical to the serial loop.
+    // independent per pixel (evaluated in f64), so the buffer is filled in
+    // parallel and the result is bit-identical to the serial loop.
     rgb.par_chunks_mut(3)
         .enumerate()
         .for_each(|(i, chunk)| {
             for c in 0..3 {
-                chunk[c] = quantize_intensity(image.planes[c][i]);
+                chunk[c] = quantize_intensity(image.planes[c][i].to_f64().expect("float widens to f64"));
             }
         });
 

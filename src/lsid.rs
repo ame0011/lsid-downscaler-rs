@@ -16,12 +16,19 @@
 
 use std::time::Instant;
 
+use num_traits::Float;
+
 use crate::color::quantize_planes;
 use crate::data::{LinearImage, Options, Timings};
 use crate::error::Result;
 
 /// Run the LSID pipeline on a linear-light image.
-pub fn downscale(image: &LinearImage, options: &Options) -> Result<(LinearImage, Timings)> {
+///
+/// The pipeline is generic over the plane element type `T` (`f64` or
+/// `f32`); both are monomorphised at compile time, so there is no runtime
+/// dispatch. The `f64` instantiation is bit-identical to the previous
+/// implementation.
+pub fn downscale<T: Float + Send + Sync>(image: &LinearImage<T>, options: &Options) -> Result<(LinearImage<T>, Timings)> {
     let geom = crate::geometry::Geometry::new(image.width, image.height, options.scale)?;
 
     let t0 = Instant::now();

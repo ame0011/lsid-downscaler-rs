@@ -10,6 +10,7 @@
 //! The exponential is precomputed per channel into [`WeightLut`], so the hot
 //! loop is a table lookup, a multiply and an accumulate.
 
+use num_traits::Float;
 use rayon::prelude::*;
 
 use crate::cooccurrence::WeightLut;
@@ -17,18 +18,22 @@ use crate::data::LinearImage;
 use crate::geometry::Geometry;
 
 /// Applies the guided kernel filter, returning linear-light output planes.
-pub fn apply(
-    image: &LinearImage,
+///
+/// All filter arithmetic (weights, accumulator, division) happens in the
+/// plane element type `T`; for `T = f64` the accumulation order is unchanged,
+/// so the result is bit-identical to the previous implementation.
+pub fn apply<T: Float + Send + Sync>(
+    image: &LinearImage<T>,
     quantized: &[Vec<u8>],
     guide: &[Vec<u8>],
-    weights: &WeightLut,
+    weights: &WeightLut<T>,
     geom: &Geometry,
-) -> Vec<Vec<f64>> {
+) -> Vec<Vec<T>> {
     let n = geom.window;
     let w = image.width;
     let ow = geom.out_width;
 
-    let mut out = vec![vec![0.0; ow * geom.out_height]; image.channels()];
+    let mut out = vec![vec![T::zero(); ow * geom.out_height]; image.channels()];
     for (c, out_plane) in out.iter_mut().enumerate() {
         let lin = &image.planes[c];
         let quant = &quantized[c];
@@ -43,15 +48,15 @@ pub fn apply(
                     let c0 = geom.col_starts[x2];
                     // Guide key for this output pixel; the LUT row base.
                     let lut_row = g[y2 * ow + x2] as usize * 256;
-                    let mut acc = 0.0;
-                    let mut wsum = 0.0;
+                    let mut acc = T::zero();
+                    let mut wsum = T::zero();
                     for dy in 0..n {
                         let base = (r0 + dy) * w;
                         for dx in 0..n {
                             let j = base + c0 + dx;
                             let wt = lut[lut_row + quant[j] as usize];
-                            acc += wt * lin[j];
-                            wsum += wt;
+                            acc = acc + wt * lin[j];
+                            wsum = wsum + wt;
                         }
                     }
                     *cell = acc / wsum;
@@ -70,7 +75,7 @@ mod tests {
     use crate::data::LinearImage;
     use crate::geometry::Geometry;
 
-    fn make_image(w: usize, h: usize, f: impl Fn(usize, usize) -> f64) -> LinearImage {
+    fn make_image(w: usize, h: usize, f: impl Fn(usize, usize) -> f64) -> LinearImage<f64> {
         let mut plane = Vec::with_capacity(w * h);
         for y in 0..h {
             for x in 0..w {
@@ -87,7 +92,7 @@ mod tests {
     /// Literal reference: rebuild Cnorm with the naive Algorithm 1 histogram
     /// and compute exp on the fly, no LUT.
     fn naive_apply(
-        image: &LinearImage,
+        image: &LinearImage<f64>,
         quantized: &[Vec<u8>],
         guide: &[Vec<u8>],
         alpha: f64,

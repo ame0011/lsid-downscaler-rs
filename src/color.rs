@@ -9,6 +9,7 @@
 //! box average in dark areas. The weighted average itself stays in linear
 //! light.
 
+use num_traits::Float;
 use rayon::prelude::*;
 
 use crate::data::LinearImage;
@@ -58,16 +59,20 @@ pub fn quantize_intensity(linear: f64) -> u8 {
 
 /// Quantize every plane of a linear-light image to 8-bit display intensities.
 ///
+/// The transfer function is always evaluated in `f64` (the plane element is
+/// widened first), so the quantisation itself is precision-mode independent;
+/// only the stored plane values differ between `f32` and `f64` runs.
+///
 /// Each pixel is quantised independently, so the planes are processed in
 /// parallel; the result is order-stable and bit-identical to a serial loop.
-pub fn quantize_planes(image: &LinearImage) -> Vec<Vec<u8>> {
+pub fn quantize_planes<T: Float + Send + Sync>(image: &LinearImage<T>) -> Vec<Vec<u8>> {
     image
         .planes
         .par_iter()
         .map(|plane| {
             plane
                 .par_iter()
-                .map(|&v| quantize_intensity(v))
+                .map(|&v| quantize_intensity(v.to_f64().expect("float widens to f64")))
                 .collect()
         })
         .collect()

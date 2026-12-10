@@ -7,19 +7,22 @@
 //! exponentiated into `exp(alpha * Cnorm)` so the filter can weight pixels
 //! with a table lookup instead of an `exp` call.
 
+use num_traits::{Float, NumCast};
 use rayon::prelude::*;
 
 /// Per-channel `exp(alpha * Cnorm)` lookup tables, each `256 * 256` values
-/// indexed by `guide * 256 + input`.
-pub struct WeightLut {
-    pub tables: Vec<Vec<f64>>,
+/// indexed by `guide * 256 + input`. The table element type `T` is the
+/// precision the filter works in; the exponential itself is always computed
+/// in `f64` and cast once into `T`.
+pub struct WeightLut<T: Float> {
+    pub tables: Vec<Vec<T>>,
 }
 
 /// Learns the co-occurrence profile from the quantised (8-bit) image planes.
 ///
 /// `quantized` holds one `width * height` plane per channel. `k` is the
 /// neighbourhood half-size; the paper recommends `k >= scale`.
-pub fn learn(quantized: &[Vec<u8>], width: usize, height: usize, k: usize, alpha: f64) -> WeightLut {
+pub fn learn<T: Float>(quantized: &[Vec<u8>], width: usize, height: usize, k: usize, alpha: f64) -> WeightLut<T> {
     let tables = (0..quantized.len())
         .map(|c| {
             let hist = histogram(&quantized[c], width, height, k);
@@ -143,12 +146,18 @@ fn accumulate_offset(hist: &mut [u32], ch: &[u8], w: i64, h: i64, dy: i64, dx: i
 
 /// `Cnorm = C / max(C)`, then `exp(alpha * Cnorm)` per entry. An all-zero
 /// matrix (no pairs at all) yields uniform weights, matching the reference.
-fn normalize_to_exp_lut(hist: &[u64], alpha: f64) -> Vec<f64> {
+///
+/// The exponential is evaluated in `f64` and cast into `T` exactly once per
+/// entry, so the `f64` instantiation is bit-identical to computing the whole
+/// table in `f64`. For `T = f32`, values beyond the `f32` range (possible
+/// only for `alpha` above ~88) saturate to `±f32::infinity`, mirroring a
+/// plain `as f32` cast.
+fn normalize_to_exp_lut<T: Float>(hist: &[u64], alpha: f64) -> Vec<T> {
     let mx = hist.iter().copied().max().unwrap_or(0);
     hist.iter()
         .map(|&count| {
             let cnorm = if mx == 0 { 0.0 } else { count as f64 / mx as f64 };
-            (alpha * cnorm).exp()
+            NumCast::from((alpha * cnorm).exp()).expect("f64 is always castable")
         })
         .collect()
 }
@@ -233,7 +242,7 @@ pub(crate) mod tests {
         let ch = vec![1u8, 1, 2, 3];
         let alpha = 5.0;
         let hist = histogram(&ch, 2, 2, 1);
-        let lut = normalize_to_exp_lut(&hist, alpha);
+        let lut = normalize_to_exp_lut::<f64>(&hist, alpha);
         let mx = hist.iter().copied().max().unwrap();
         for (i, &entry) in lut.iter().enumerate() {
             let cnorm = hist[i] as f64 / mx as f64;
@@ -250,7 +259,7 @@ pub(crate) mod tests {
         // Unreachable for real images (self-pairs always exist) but must not
         // panic and must yield weight 1 everywhere.
         let hist = vec![0u64; 256 * 256];
-        let lut = normalize_to_exp_lut(&hist, 5.0);
+        let lut = normalize_to_exp_lut::<f64>(&hist, 5.0);
         assert!(lut.iter().all(|&w| w == 1.0));
     }
 }

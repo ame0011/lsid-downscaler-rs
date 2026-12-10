@@ -50,7 +50,7 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<()> {
-    let loaded = io::load_image(&cli.input)?;
+    let loaded = io::load_image::<f64>(&cli.input)?;
     let options = Options {
         scale: cli.scale,
         alpha: cli.alpha,

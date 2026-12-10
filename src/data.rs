@@ -2,18 +2,25 @@
 
 use std::time::Duration;
 
+use num_traits::Float;
+
 /// A linear-light RGB image. Each plane is `width * height` values in
 /// row-major order on the 0-255 scale (the same scale the sRGB transfer
 /// functions in [`crate::color`] operate on).
+///
+/// The element type `T` selects the floating-point precision of the pixel
+/// storage and of the filter arithmetic; `f64` matches the reference
+/// implementation, `f32` halves the memory footprint at a small precision
+/// cost (see `--precision` in the CLI).
 #[derive(Debug, Clone)]
-pub struct LinearImage {
+pub struct LinearImage<T: Float> {
     pub width: usize,
     pub height: usize,
     /// Three planes (R, G, B), each `width * height` values, row-major.
-    pub planes: Vec<Vec<f64>>,
+    pub planes: Vec<Vec<T>>,
 }
 
-impl LinearImage {
+impl<T: Float> LinearImage<T> {
     /// Number of channels (always 3 for RGB).
     pub fn channels(&self) -> usize {
         self.planes.len()

@@ -11,6 +11,7 @@
 //! points rather than over the whole image, which is cheaper for the large
 //! factors LSID targets.
 
+use num_traits::{Float, NumCast};
 use rayon::prelude::*;
 
 use crate::color::quantize_intensity;
@@ -31,14 +32,17 @@ fn reflect(i: i64, len: i64) -> usize {
 
 /// Computes the 8-bit guide image for every output pixel.
 ///
-/// Returns one plane of `out_width * out_height` values per channel.
-pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
+/// Returns one plane of `out_width * out_height` values per channel. The
+/// window average is accumulated in the plane element type `T`; for
+/// `T = f64` the accumulation order is unchanged, so the guide stays
+/// bit-identical to the previous implementation.
+pub fn generate<T: Float + Send + Sync>(image: &LinearImage<T>, geom: &Geometry) -> Vec<Vec<u8>> {
     let n = geom.window as i64;
     // Centre offset of an n x n block (integer division, matches the
     // reference `(n - 1) // 2`).
     let off = ((geom.window - 1) / 2) as i64;
     let win = 2 * n + 1;
-    let denom = (win * win) as f64;
+    let denom = NumCast::from((win * win) as f64).expect("window sizes fit in f64");
     let h = image.height as i64;
     let w = image.width as i64;
     let wu = w as usize;
@@ -60,7 +64,7 @@ pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
                     .collect();
                 for (x2, cell) in row.iter_mut().enumerate() {
                     let sx = (geom.col_starts[x2] as i64 + off).clamp(0, w - 1);
-                    let mut sum = 0.0;
+                    let mut sum = T::zero();
                     if sx >= n && sx + n < w {
                         // Interior sample: the window needs no column
                         // reflection, so each row contributes one contiguous
@@ -72,7 +76,7 @@ pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
                         for &ri in &row_idx {
                             let base = ri * wu;
                             for &v in &img[base + start..base + end] {
-                                sum += v;
+                                sum = sum + v;
                             }
                         }
                     } else {
@@ -80,11 +84,11 @@ pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
                             let base = ri * wu;
                             for dx in 0..win {
                                 let xi = reflect(sx - n + dx, w);
-                                sum += img[base + xi];
+                                sum = sum + img[base + xi];
                             }
                         }
                     }
-                    *cell = quantize_intensity(sum / denom);
+                    *cell = quantize_intensity((sum / denom).to_f64().expect("float widens to f64"));
                 }
             });
     }
