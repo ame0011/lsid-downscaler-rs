@@ -20,9 +20,12 @@ pub struct WeightLut<T: Float> {
 
 /// Learns the co-occurrence profile from the quantised (8-bit) image planes.
 ///
-/// `quantized` holds one `width * height` plane per channel. `k` is the
-/// neighbourhood half-size; the paper recommends `k >= scale`.
-pub fn learn<T: Float>(
+/// `quantized` holds one `width * height` plane per channel. The channels are
+/// processed in parallel: the per-channel histogram and table are independent
+/// and the accumulation is integer-exact, so scheduling cannot change the
+/// result. `k` is the neighbourhood half-size; the paper recommends
+/// `k >= scale`.
+pub fn learn<T: Float + Send>(
     quantized: &[Vec<u8>],
     width: usize,
     height: usize,
@@ -30,6 +33,7 @@ pub fn learn<T: Float>(
     alpha: f64,
 ) -> WeightLut<T> {
     let tables = (0..quantized.len())
+        .into_par_iter()
         .map(|c| {
             let hist = histogram(&quantized[c], width, height, k);
             normalize_to_exp_lut(&hist, alpha)
@@ -257,6 +261,26 @@ pub(crate) mod tests {
         // The max-count entry maps to exp(alpha).
         let max_idx = hist.iter().enumerate().max_by_key(|&(_, &c)| c).unwrap().0;
         assert!((lut[max_idx] - alpha.exp()).abs() <= 1e-12);
+    }
+
+    #[test]
+    fn learn_parallel_channels_match_sequential() {
+        // Channel parallelisation must not change per-channel results: each
+        // channel's table equals the sequential histogram + normalisation.
+        let w = 8usize;
+        let h = 6usize;
+        let base: Vec<u8> = (0..w * h).map(|i| ((i * 29) % 256) as u8).collect();
+        let quantized = vec![
+            base.clone(),
+            base.iter().map(|&v| v.wrapping_add(7)).collect::<Vec<u8>>(),
+            base.iter().rev().copied().collect::<Vec<u8>>(),
+        ];
+        let got = learn::<f64>(&quantized, w, h, 2, 5.0);
+        for c in 0..quantized.len() {
+            let hist = histogram(&quantized[c], w, h, 2);
+            let want = normalize_to_exp_lut(&hist, 5.0);
+            assert_eq!(got.tables[c], want, "channel {c} mismatch");
+        }
     }
 
     #[test]
