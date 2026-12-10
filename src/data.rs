@@ -41,7 +41,8 @@ pub struct Options {
     /// recommended.
     pub alpha: f64,
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
-    /// `K >= scale`; the reference default is 3.
+    /// `K >= scale`; the reference default is 3. The CLI defaults to
+    /// `ceil(scale)` when `--k` is omitted.
     pub k: usize,
 }
 
@@ -50,7 +51,9 @@ impl Default for Options {
         Self {
             scale: 4.0,
             alpha: 5.0,
-            k: 3,
+            // `K >= scale` per the paper's recommendation for the default
+            // scale of 4 (the CLI adapts the default to `ceil(scale)`).
+            k: 4,
         }
     }
 }

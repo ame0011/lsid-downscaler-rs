@@ -33,9 +33,9 @@ struct Cli {
     alpha: f64,
 
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
-    /// `K >= scale`.
-    #[arg(long, default_value_t = 3)]
-    k: usize,
+    /// `K >= scale`; when omitted, `K` defaults to `ceil(scale)`.
+    #[arg(long)]
+    k: Option<usize>,
 
     /// Floating-point precision of the pipeline. `f64` matches the reference
     /// implementation; `f32` halves the memory footprint and speeds up the
@@ -90,7 +90,9 @@ fn run(cli: &Cli) -> Result<()> {
     let options = Options {
         scale: cli.scale,
         alpha: cli.alpha,
-        k: cli.k,
+        // Default K follows the paper's recommendation `K >= scale`; an
+        // explicit `--k` is used as given.
+        k: cli.k.unwrap_or(cli.scale.ceil() as usize),
     };
     // The precision selects which monomorphisation of the pipeline runs;
     // there is no runtime dispatch inside the pipeline itself.
