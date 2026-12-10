@@ -41,6 +41,7 @@ pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
     let denom = (win * win) as f64;
     let h = image.height as i64;
     let w = image.width as i64;
+    let wu = w as usize;
     let ow = geom.out_width;
 
     let mut guide = vec![vec![0u8; ow * geom.out_height]; image.channels()];
@@ -60,11 +61,27 @@ pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
                 for (x2, cell) in row.iter_mut().enumerate() {
                     let sx = (geom.col_starts[x2] as i64 + off).clamp(0, w - 1);
                     let mut sum = 0.0;
-                    for &ri in &row_idx {
-                        let base = ri * w as usize;
-                        for dx in 0..win {
-                            let xi = reflect(sx - n + dx, w);
-                            sum += img[base + xi];
+                    if sx >= n && sx + n < w {
+                        // Interior sample: the window needs no column
+                        // reflection, so each row contributes one contiguous
+                        // slice. Elements still fold into `sum` in the same
+                        // order as the reflected path, keeping the result
+                        // bit-identical.
+                        let start = (sx - n) as usize;
+                        let end = start + win as usize;
+                        for &ri in &row_idx {
+                            let base = ri * wu;
+                            for &v in &img[base + start..base + end] {
+                                sum += v;
+                            }
+                        }
+                    } else {
+                        for &ri in &row_idx {
+                            let base = ri * wu;
+                            for dx in 0..win {
+                                let xi = reflect(sx - n + dx, w);
+                                sum += img[base + xi];
+                            }
                         }
                     }
                     *cell = quantize_intensity(sum / denom);
