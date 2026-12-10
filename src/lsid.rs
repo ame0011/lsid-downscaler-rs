@@ -14,6 +14,7 @@
 //!    `exp(alpha * Cnorm(G(p), I(j)))`, and the output is the weighted
 //!    average of the linear-light values.
 
+use rayon::prelude::*;
 use std::time::Instant;
 
 use crate::data::{LinearImage, Options, Timings};
@@ -52,10 +53,18 @@ pub fn downscale(image: &LinearImage, options: &Options) -> Result<(LinearImage,
 }
 
 /// Quantize every plane of a linear-light image to 8-bit display intensities.
+///
+/// Each pixel is quantised independently, so the planes are processed in
+/// parallel; the result is order-stable and bit-identical to the serial loop.
 fn quantize_planes(image: &LinearImage) -> Vec<Vec<u8>> {
     image
         .planes
-        .iter()
-        .map(|plane| plane.iter().map(|&v| crate::color::quantize_intensity(v)).collect())
+        .par_iter()
+        .map(|plane| {
+            plane
+                .par_iter()
+                .map(|&v| crate::color::quantize_intensity(v))
+                .collect()
+        })
         .collect()
 }
