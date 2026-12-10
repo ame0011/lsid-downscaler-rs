@@ -58,7 +58,8 @@ lsid-downscaler-rs <INPUT> <OUTPUT> --precision f32
 
 ビルド・性能の計測は上記テストマシンでの実測(hyperfine、構成間で交互ローテーション、
 構成あたり n=20-48、`largepicture.jpg`、`--k 4`、その他既定)による。
-なので絶対値は直接比較できない。計測分散は ±20 ms クラスなので、それ未満の差は参考値。
+条件が異なるため、絶対値を直接比較できない。
+計測分散は ±20 ms クラスなので、それ未満の差は参考値。
 
 - `[profile.release]`(Fat LTO + `codegen-units = 1`)でバイナリサイズを 10-14% 削減
   (3.86 MB → 3.21-3.31 MB、Windows CLI ビルド)
