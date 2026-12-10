@@ -34,38 +34,96 @@ pub fn learn(quantized: &[Vec<u8>], width: usize, height: usize, k: usize, alpha
 /// Offsets that cannot produce an in-range pair (|dy| >= height or
 /// |dx| >= width) contribute nothing, so `k` is clamped to the largest useful
 /// offset; this also guards against overflow for absurd `k`.
+///
+/// The mirror offset `(-dy, -dx)` produces exactly the transpose of the
+/// histogram of `(dy, dx)`, so only the half-plane `dy > 0`, or `dy == 0`
+/// with `dx >= 0`, is scanned and each scan is merged together with its
+/// transpose. Scans accumulate into a `u32` scratch table (256 KB, so the
+/// scatter stays cache-resident); the merged histogram is `u64`. A `u32`
+/// entry counts at most `width * height` pairs, far below `u32::MAX` for any
+/// real image.
 fn histogram(ch: &[u8], width: usize, height: usize, k: usize) -> Vec<u64> {
     let w = width as i64;
     let h = height as i64;
     let k_eff = k.min(height.max(width).saturating_sub(1)) as i64;
     let per_axis = 2 * k_eff + 1;
-    let total_offsets = per_axis * per_axis;
+    // Half-plane offsets: (0,0), then dy > 0 with any dx, then dy == 0 with
+    // dx > 0. Their mirrors (-dy, -dx) cover the rest of the plane.
+    let half = k_eff * per_axis + k_eff + 1;
 
-    (0..total_offsets)
+    (0..half)
         .into_par_iter()
         .fold(
-            || vec![0u64; 256 * 256],
-            |mut hist, idx| {
-                let dy = idx / per_axis - k_eff;
-                let dx = idx % per_axis - k_eff;
-                accumulate_offset(&mut hist, ch, w, h, dy, dx);
-                hist
+            ScanState::new,
+            |mut state, idx| {
+                let (dy, dx) = half_offset(idx, k_eff, per_axis);
+                state.scan_and_merge(ch, w, h, dy, dx);
+                state
             },
         )
         .reduce(
-            || vec![0u64; 256 * 256],
+            ScanState::new,
             |mut a, b| {
-                for (slot, &count) in a.iter_mut().zip(b.iter()) {
+                for (slot, &count) in a.acc.iter_mut().zip(b.acc.iter()) {
                     *slot += count;
                 }
                 a
             },
         )
+        .acc
+}
+
+/// Rayon work-unit state: the merged `u64` histogram plus a reusable `u32`
+/// scan scratch.
+struct ScanState {
+    acc: Vec<u64>,
+    scratch: Vec<u32>,
+}
+
+impl ScanState {
+    fn new() -> Self {
+        Self {
+            acc: vec![0u64; 256 * 256],
+            scratch: vec![0u32; 256 * 256],
+        }
+    }
+
+    /// Scans one offset into the scratch table and merges `scratch + scratchᵀ`
+    /// into the accumulator. The transposed half accounts for the mirrored
+    /// offset `(-dy, -dx)`, which is not scanned itself; for `(0, 0)` — its
+    /// own mirror — the histogram is diagonal and merged only once.
+    fn scan_and_merge(&mut self, ch: &[u8], w: i64, h: i64, dy: i64, dx: i64) {
+        self.scratch.fill(0);
+        accumulate_offset(&mut self.scratch, ch, w, h, dy, dx);
+        for (slot, &count) in self.acc.iter_mut().zip(self.scratch.iter()) {
+            *slot += count as u64;
+        }
+        if dy != 0 || dx != 0 {
+            for a in 0..256usize {
+                for b in 0..256usize {
+                    self.acc[a * 256 + b] += self.scratch[b * 256 + a] as u64;
+                }
+            }
+        }
+    }
+}
+
+/// Half-plane offset for work-item `idx`: `(0, 0)` for `idx == 0`, then
+/// `dy > 0` with `dx` in `[-k, k]`, then `dy == 0` with `dx > 0`.
+fn half_offset(idx: i64, k: i64, per_axis: i64) -> (i64, i64) {
+    if idx == 0 {
+        (0, 0)
+    } else if idx <= k * per_axis {
+        let i = idx - 1;
+        (i / per_axis + 1, i % per_axis - k)
+    } else {
+        (0, idx - k * per_axis)
+    }
 }
 
 /// Adds the ordered pairs `(ch[y, x], ch[y+dy, x+dx])` for every position
 /// where both pixels are inside the image.
-fn accumulate_offset(hist: &mut [u64], ch: &[u8], w: i64, h: i64, dy: i64, dx: i64) {
+fn accumulate_offset(hist: &mut [u32], ch: &[u8], w: i64, h: i64, dy: i64, dx: i64) {
     // Ranges where both (y, x) and (y+dy, x+dx) are in bounds; empty when the
     // offset reaches past the border (mirrors the reference's clamped slices).
     let y0 = (-dy).clamp(0, h) as usize;
