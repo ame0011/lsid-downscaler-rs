@@ -5,6 +5,8 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 keywords = [ "graphics", "image" ]
 categories = [ "science", "multimedia::images" ]
+description = "High-quality image downscaling using co-occurrence-guided kernel filtering (LSID)"
+repository = "https://github.com/ame0011/lsid-downscaler-rs"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
