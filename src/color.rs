@@ -9,7 +9,7 @@
 //! box average in dark areas. The weighted average itself stays in linear
 //! light.
 
-use num_traits::Float;
+use num_traits::{Float, NumCast};
 use rayon::prelude::*;
 
 use crate::data::LinearImage;
@@ -65,17 +65,67 @@ pub fn quantize_intensity(linear: f64) -> u8 {
 ///
 /// Each pixel is quantised independently, so the planes are processed in
 /// parallel; the result is order-stable and bit-identical to a serial loop.
+///
+/// # Fast path
+///
+/// Planes produced by [`crate::io::load_image`] store exact members of the
+/// linearisation LUT (see [`srgb_to_linear_lut`]), so the source byte can be
+/// recovered by an exact table lookup instead of evaluating the ETRF `powf`
+/// per pixel: [`quantize_search_keys`] lists the LUT members cast through `T`
+/// (strictly increasing), a branchless binary search finds the member equal
+/// to the plane value, and the stored result is `quantize_intensity` of that
+/// key, so a hit is bit-identical to the reference evaluation by
+/// construction. Values that are not exact LUT members — library callers can
+/// pass arbitrary planes — fall back to the reference path, keeping the
+/// function bit-exact for all inputs.
 pub fn quantize_planes<T: Float + Send + Sync>(image: &LinearImage<T>) -> Vec<Vec<u8>> {
+    let keys = quantize_search_keys::<T>();
+    let key_bytes: Vec<u8> = keys.iter().map(|&k| quantize_intensity(k)).collect();
     image
         .planes
         .par_iter()
         .map(|plane| {
             plane
                 .par_iter()
-                .map(|&v| quantize_intensity(v.to_f64().expect("float widens to f64")))
+                .map(|&v| {
+                    let vf = v.to_f64().expect("float widens to f64");
+                    match exact_lut_index(&keys, vf) {
+                        Some(b) => key_bytes[b],
+                        None => quantize_intensity(vf),
+                    }
+                })
                 .collect()
         })
         .collect()
+}
+
+/// The linearisation LUT members as `f64`, cast through `T` and widened back
+/// the way [`quantize_planes`] reads plane values, so `io::load_image` output
+/// matches key-for-key. Strictly increasing in `b`.
+fn quantize_search_keys<T: Float>() -> [f64; 256] {
+    let lut = srgb_to_linear_lut();
+    let mut keys = [0f64; 256];
+    for (b, slot) in keys.iter_mut().enumerate() {
+        let cast: T = NumCast::from(lut[b]).expect("EOTF output fits any Float");
+        *slot = cast.to_f64().expect("float widens to f64");
+    }
+    keys
+}
+
+/// Index of the exact LUT member equal to `v`, via the largest key `<= v`
+/// plus an equality check. The value comparison feeds a select (cmov) only,
+/// so the search costs no branch mispredictions; the invariant
+/// `i + 2 * step <= 256` keeps every `j = i + step` in bounds.
+#[inline]
+fn exact_lut_index(keys: &[f64; 256], v: f64) -> Option<usize> {
+    let mut i = 0usize;
+    let mut step = 128;
+    while step > 0 {
+        let j = i + step;
+        i = if keys[j] <= v { j } else { i };
+        step /= 2;
+    }
+    if keys[i] == v { Some(i) } else { None }
 }
 
 /// Convert RGB8 bytes from the color space described by an embedded ICC
@@ -263,6 +313,89 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn search_keys_are_strictly_increasing() {
+        // The branchless search relies on strictly increasing keys so the
+        // "largest key <= v" step is well-defined; the EOTF is strictly
+        // monotone and the cast through `T` preserves distinctness at these
+        // magnitudes.
+        for keys in [quantize_search_keys::<f64>(), quantize_search_keys::<f32>()] {
+            for pair in keys.windows(2) {
+                assert!(pair[0] < pair[1], "keys must be strictly increasing");
+            }
+        }
+    }
+
+    #[test]
+    fn lut_member_round_trip_is_identity() {
+        // Fast-path hits return quantize_intensity(key[b]); the round trip
+        // drift is ~1e-12, far below the 0.5 rounding boundary, so it must
+        // land back on b for every byte in both cast chains.
+        for (b, &k) in quantize_search_keys::<f64>().iter().enumerate() {
+            assert_eq!(quantize_intensity(k), b as u8, "f64 key round trip at {b}");
+        }
+        for (b, &k) in quantize_search_keys::<f32>().iter().enumerate() {
+            assert_eq!(quantize_intensity(k), b as u8, "f32 key round trip at {b}");
+        }
+    }
+
+    #[test]
+    fn quantize_planes_matches_reference_for_mixed_values() {
+        // LUT members (fast-path hits) interleaved with arbitrary values
+        // (fallback path): below/above range, midpoints between members, one
+        // ulp around each member, NaN and infinity. The fast path must equal
+        // the reference evaluation element-wise for every input.
+        let keys = quantize_search_keys::<f64>();
+        let mut values: Vec<f64> = keys.to_vec();
+        values.extend_from_slice(&[
+            -1.0,
+            -0.5,
+            0.0,
+            255.0,
+            255.5,
+            256.0,
+            1000.0,
+            f64::NAN,
+            f64::INFINITY,
+        ]);
+        for i in 0..keys.len() - 1 {
+            values.push((keys[i] + keys[i + 1]) / 2.0);
+            values.push(f64::from_bits(keys[i].to_bits().wrapping_sub(1)));
+            values.push(f64::from_bits(keys[i].to_bits().wrapping_add(1)));
+        }
+        values.reverse();
+
+        let w = values.len();
+        let img64 = LinearImage {
+            width: w,
+            height: 1,
+            planes: vec![values.clone(), values.clone(), values.clone()],
+        };
+        let fast64 = quantize_planes(&img64);
+        let reference64: Vec<u8> = values.iter().map(|&v| quantize_intensity(v)).collect();
+        assert_eq!(
+            fast64[0], reference64,
+            "f64 fast path drifted from reference"
+        );
+
+        // Same guarantee through the f32 cast chain.
+        let values32: Vec<f32> = values.iter().map(|&v| v as f32).collect();
+        let img32 = LinearImage {
+            width: values32.len(),
+            height: 1,
+            planes: vec![values32.clone(), values32.clone(), values32.clone()],
+        };
+        let fast32 = quantize_planes(&img32);
+        let reference32: Vec<u8> = values32
+            .iter()
+            .map(|&v| quantize_intensity(v as f64))
+            .collect();
+        assert_eq!(
+            fast32[0], reference32,
+            "f32 fast path drifted from reference"
+        );
     }
 
     #[test]
