@@ -3,6 +3,24 @@
 画像の高性能なダウンスケーラーであるLSIDのRustによる高速実装です。
 効率と実用性を重視しています。
 
+## 🔰使い方
+
+### コマンドライン
+
+コマンドラインツールとしても使えます。
+
+```bash
+lsid-downscaler-rs <INPUT> <OUTPUT>
+```
+
+リポジトリから `cargo run` で実行する:
+
+```bash
+cargo run <INPUT> <OUTPUT>
+```
+
+入出力可能な形式は[imageクレートの対応形式](https://docs.rs/image/latest/image/codecs/index.html#supported-formats)を参照してください。
+
 ## クレジット
 
 Suvrojit Mitra, G B Kevin Arjun, Sanjay Ghosh,  
