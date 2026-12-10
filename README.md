@@ -21,6 +21,16 @@ cargo run <INPUT> <OUTPUT>
 
 入出力可能な形式は[imageクレートの対応形式](https://docs.rs/image/latest/image/codecs/index.html#supported-formats)を参照してください。
 
+### 精度選択
+
+パイプラインは既定で倍精度 (`f64`) で動作し、参照実装 (NumPy) と一致します。速度・メモリ重視の場合は単精度 (`f32`) に切り替えられます:
+
+```bash
+lsid-downscaler-rs <INPUT> <OUTPUT> --precision f32
+```
+
+`f32` モードでは画素メモリが半減しフィルタ stage が高速になりますが、丸めの差異により出力ピクセルが `f64` と稀に ±1 異なることがあります。
+
 ## クレジット
 
 Suvrojit Mitra, G B Kevin Arjun, Sanjay Ghosh,  

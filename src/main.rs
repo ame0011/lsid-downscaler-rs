@@ -3,8 +3,9 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use lsid_downscaler_rs::{downscale, io, Options, Result};
+use num_traits::Float;
 
 #[derive(Parser)]
 #[command(
@@ -33,9 +34,23 @@ struct Cli {
     #[arg(long, default_value_t = 3)]
     k: usize,
 
+    /// Floating-point precision of the pipeline. `f64` matches the reference
+    /// implementation; `f32` halves the memory footprint and speeds up the
+    /// filter, at the cost of rare +-1 rounding differences in the output.
+    #[arg(long, value_enum, default_value_t = Precision::F64)]
+    precision: Precision,
+
     /// Print per-stage timings to stderr.
     #[arg(long)]
     timings: bool,
+}
+
+#[derive(ValueEnum, Clone, Copy, PartialEq, Eq)]
+enum Precision {
+    /// Single precision: less memory, faster filter.
+    F32,
+    /// Double precision: matches the reference implementation.
+    F64,
 }
 
 fn main() -> ExitCode {
@@ -50,13 +65,22 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<()> {
-    let loaded = io::load_image::<f64>(&cli.input)?;
     let options = Options {
         scale: cli.scale,
         alpha: cli.alpha,
         k: cli.k,
     };
-    let (output, timings) = downscale(&loaded.image, &options)?;
+    // The precision selects which monomorphisation of the pipeline runs;
+    // there is no runtime dispatch inside the pipeline itself.
+    match cli.precision {
+        Precision::F64 => run_with::<f64>(cli, &options),
+        Precision::F32 => run_with::<f32>(cli, &options),
+    }
+}
+
+fn run_with<T: Float + Send + Sync>(cli: &Cli, options: &Options) -> Result<()> {
+    let loaded = io::load_image::<T>(&cli.input)?;
+    let (output, timings) = downscale(&loaded.image, options)?;
     io::save_image(&output, &cli.output, loaded.original_icc.as_deref())?;
 
     if cli.timings {
