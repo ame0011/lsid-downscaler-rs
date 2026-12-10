@@ -35,7 +35,10 @@ pub struct Options {
     pub scale: f64,
     /// Co-occurrence weight strength. Larger values make the normalised
     /// co-occurrence value dominate the weight; near 0 the weighting becomes
-    /// uniform (a box average).
+    /// uniform (a box average). Negative values invert the weighting: the
+    /// weight is `exp(alpha * Cnorm)`, so a negative `alpha` gives rare
+    /// colours the highest weights instead of common ones. At least 1 is
+    /// recommended.
     pub alpha: f64,
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
     /// `K >= scale`; the reference default is 3.

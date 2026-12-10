@@ -27,6 +27,8 @@ struct Cli {
 
     /// Co-occurrence weight strength. Larger values make the normalised
     /// co-occurrence dominate the weight; near 0 approaches a box average.
+    /// Negative values invert the weighting (rare colours are emphasised
+    /// instead of common ones), so at least 1 is recommended.
     #[arg(long, default_value_t = 5.0)]
     alpha: f64,
 
