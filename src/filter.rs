@@ -64,8 +64,9 @@ pub fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::quantize_intensity;
+    use crate::color::quantize_planes;
     use crate::cooccurrence;
+    use crate::cooccurrence::tests::naive_histogram;
     use crate::data::LinearImage;
     use crate::geometry::Geometry;
 
@@ -98,22 +99,7 @@ mod tests {
         let ow = geom.out_width;
         let mut cnorm = vec![vec![0.0f64; 256 * 256]; 3];
         for c in 0..3 {
-            let mut hist = vec![0u64; 256 * 256];
-            for y in 0..image.height {
-                for x in 0..w {
-                    let a = quantized[c][y * w + x];
-                    for dy in -(k as i64)..=(k as i64) {
-                        for dx in -(k as i64)..=(k as i64) {
-                            let ny = y as i64 + dy;
-                            let nx = x as i64 + dx;
-                            if ny >= 0 && ny < image.height as i64 && nx >= 0 && nx < w as i64 {
-                                let b = quantized[c][ny as usize * w + nx as usize];
-                                hist[a as usize * 256 + b as usize] += 1;
-                            }
-                        }
-                    }
-                }
-            }
+            let hist = naive_histogram(&quantized[c], w, image.height, k as i64);
             let mx = hist.iter().copied().max().unwrap();
             for i in 0..256 * 256 {
                 cnorm[c][i] = hist[i] as f64 / mx as f64;
@@ -147,11 +133,7 @@ mod tests {
         // With alpha = 0 every weight is exp(0) = 1: a plain n x n box average.
         let img = make_image(4, 4, |x, y| (y * 4 + x) as f64);
         let geom = Geometry::new(4, 4, 2.0).unwrap();
-        let quantized: Vec<Vec<u8>> = img
-            .planes
-            .iter()
-            .map(|p| p.iter().map(|&v| quantize_intensity(v)).collect())
-            .collect();
+        let quantized = quantize_planes(&img);
         let guide = crate::guide::generate(&img, &geom);
         let weights = cooccurrence::learn(&quantized, 4, 4, 1, 0.0);
         let out = apply(&img, &quantized, &guide, &weights, &geom);
@@ -165,11 +147,7 @@ mod tests {
     fn constant_image_is_preserved() {
         let img = make_image(8, 8, |_, _| 100.0);
         let geom = Geometry::new(8, 8, 4.0).unwrap();
-        let quantized: Vec<Vec<u8>> = img
-            .planes
-            .iter()
-            .map(|p| p.iter().map(|&v| quantize_intensity(v)).collect())
-            .collect();
+        let quantized = quantize_planes(&img);
         let guide = crate::guide::generate(&img, &geom);
         let weights = cooccurrence::learn(&quantized, 8, 8, 3, 5.0);
         let out = apply(&img, &quantized, &guide, &weights, &geom);
@@ -186,11 +164,7 @@ mod tests {
         let h = 7usize;
         let img = make_image(w, h, |x, y| ((x * 53 + y * 97) % 256) as f64 + 0.5);
         let geom = Geometry::new(w, h, 3.0).unwrap();
-        let quantized: Vec<Vec<u8>> = img
-            .planes
-            .iter()
-            .map(|p| p.iter().map(|&v| quantize_intensity(v)).collect())
-            .collect();
+        let quantized = quantize_planes(&img);
         let guide = crate::guide::generate(&img, &geom);
         let alpha = 2.5;
         let weights = cooccurrence::learn(&quantized, w, h, 2, alpha);
@@ -217,11 +191,7 @@ mod tests {
         let v = 200.0;
         let img = make_image(w, h, |x, y| if x == 2 && y == 3 { v } else { 0.0 });
         let geom = Geometry::new(w, h, 2.0).unwrap();
-        let quantized: Vec<Vec<u8>> = img
-            .planes
-            .iter()
-            .map(|p| p.iter().map(|&q| quantize_intensity(q)).collect())
-            .collect();
+        let quantized = quantize_planes(&img);
         let guide = crate::guide::generate(&img, &geom);
         let weights = cooccurrence::learn(&quantized, w, h, 1, 0.0);
         let out = apply(&img, &quantized, &guide, &weights, &geom);

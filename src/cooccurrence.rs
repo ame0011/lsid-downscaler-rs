@@ -154,13 +154,14 @@ fn normalize_to_exp_lut(hist: &[u64], alpha: f64) -> Vec<f64> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Reference histogram: literal Algorithm 1 double loop (pixel-major,
-    /// then neighbourhood offsets), independent of the offset-major order
-    /// used by `histogram`.
-    fn naive_histogram(ch: &[u8], width: usize, height: usize, k: i64) -> Vec<u64> {
+    /// then neighbourhood offsets), independent of the half-plane scan
+    /// used by `histogram`. Shared with the `filter` tests as the
+    /// reference implementation there.
+    pub(crate) fn naive_histogram(ch: &[u8], width: usize, height: usize, k: i64) -> Vec<u64> {
         let mut hist = vec![0u64; 256 * 256];
         for y in 0..height {
             for x in 0..width {
