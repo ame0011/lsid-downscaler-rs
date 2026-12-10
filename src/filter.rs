@@ -158,7 +158,7 @@ mod tests {
         // Output (0,0) = mean of the 2x2 block {0,1,4,5} = 2.5.
         assert!((out[0][0] - 2.5).abs() <= 1e-12);
         // Output (1,1) = mean of {10,11,14,15} = 12.5.
-        assert!((out[0][1 * 2 + 1] - 12.5).abs() <= 1e-12);
+        assert!((out[0][geom.out_width + 1] - 12.5).abs() <= 1e-12);
     }
 
     #[test]
@@ -234,7 +234,7 @@ mod tests {
             .filter(|(_, q)| q.abs() > 1e-9)
             .map(|(i, _)| i)
             .collect();
-        assert_eq!(hits, vec![1 * geom.out_width + 1]);
-        assert!((out[0][1 * geom.out_width + 1] - expected).abs() <= 1e-9);
+        assert_eq!(hits, vec![geom.out_width + 1]);
+        assert!((out[0][geom.out_width + 1] - expected).abs() <= 1e-9);
     }
 }

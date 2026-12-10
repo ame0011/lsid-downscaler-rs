@@ -55,7 +55,7 @@ pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
                 // Rows of the (2n+1)-window around sy, reflected once per row
                 // (shared by every output pixel in this row).
                 let row_idx: Vec<usize> = (0..win)
-                    .map(|dy| reflect(sy - n + dy as i64, h))
+                    .map(|dy| reflect(sy - n + dy, h))
                     .collect();
                 for (x2, cell) in row.iter_mut().enumerate() {
                     let sx = (geom.col_starts[x2] as i64 + off).clamp(0, w - 1);
@@ -63,7 +63,7 @@ pub fn generate(image: &LinearImage, geom: &Geometry) -> Vec<Vec<u8>> {
                     for &ri in &row_idx {
                         let base = ri * w as usize;
                         for dx in 0..win {
-                            let xi = reflect(sx - n + dx as i64, w);
+                            let xi = reflect(sx - n + dx, w);
                             sum += img[base + xi];
                         }
                     }
@@ -137,7 +137,7 @@ mod tests {
         // Interior output pixel (1,1): block start = (2,2), centre = (2,2)
         // (off = (2-1)/2 = 0). Window rows/cols 0..4, all in range. Sum of
         // 0..24 = 300, /25 = 12.
-        let g = guide[0][1 * 3 + 1];
+        let g = guide[0][geom.out_width + 1];
         assert_eq!(g as f64, quantize_intensity(300.0 / 25.0) as f64);
         assert_eq!(g, quantize_intensity(12.0));
     }

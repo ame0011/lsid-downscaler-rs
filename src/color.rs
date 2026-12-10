@@ -81,6 +81,11 @@ pub fn icc_from_srgb(icc: &[u8], rgb: &mut [u8]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    // The reference values below are exact 8-bit/transfer-function results from
+    // the NumPy reference implementation; they intentionally carry full f64
+    // precision so the parity assertions stay tight.
+    #![allow(clippy::excessive_precision)]
+
     use super::*;
 
     /// Reference values computed with the Python reference implementation
