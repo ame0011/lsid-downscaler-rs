@@ -3,8 +3,8 @@ name = "lsid-downscaler-rs"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-keywords = [ "graphics", "image" ]
-categories = [ "science", "multimedia::images" ]
+keywords = ["graphics", "image"]
+categories = ["science", "multimedia::images"]
 description = "High-quality image downscaling using co-occurrence-guided kernel filtering (LSID)"
 repository = "https://github.com/ame0011/lsid-downscaler-rs"
 
