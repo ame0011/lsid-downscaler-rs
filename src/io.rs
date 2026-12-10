@@ -36,11 +36,10 @@ pub struct LoadedImage<T: Float> {
 /// Any embedded ICC profile is converted to sRGB and retained in
 /// [`LoadedImage::original_icc`] so [`save_image`] can re-embed it.
 pub fn load_image<T: Float + Send + Sync>(path: &Path) -> Result<LoadedImage<T>> {
-    let reader = image::ImageReader::open(path)
-        .map_err(|e| Error::Read {
-            path: path.to_path_buf(),
-            source: e,
-        })?;
+    let reader = image::ImageReader::open(path).map_err(|e| Error::Read {
+        path: path.to_path_buf(),
+        source: e,
+    })?;
     let reader = reader.with_guessed_format().map_err(|e| Error::Read {
         path: path.to_path_buf(),
         source: e,
@@ -103,19 +102,22 @@ pub fn load_image<T: Float + Send + Sync>(path: &Path) -> Result<LoadedImage<T>>
 /// profile (PNG and TIFF in the `image` crate), the pixels are converted into
 /// the original profile's space and the profile is re-embedded; otherwise the
 /// image is saved as sRGB and a warning is printed.
-pub fn save_image<T: Float + Send + Sync>(image: &LinearImage<T>, path: &Path, original_icc: Option<&[u8]>) -> Result<()> {
+pub fn save_image<T: Float + Send + Sync>(
+    image: &LinearImage<T>,
+    path: &Path,
+    original_icc: Option<&[u8]>,
+) -> Result<()> {
     let n = image.width * image.height;
     let mut rgb = vec![0u8; n * 3];
     // One chunk per pixel of the interleaved buffer; quantisation is
     // independent per pixel (evaluated in f64), so the buffer is filled in
     // parallel and the result is bit-identical to the serial loop.
-    rgb.par_chunks_mut(3)
-        .enumerate()
-        .for_each(|(i, chunk)| {
-            for c in 0..3 {
-                chunk[c] = quantize_intensity(image.planes[c][i].to_f64().expect("float widens to f64"));
-            }
-        });
+    rgb.par_chunks_mut(3).enumerate().for_each(|(i, chunk)| {
+        for c in 0..3 {
+            chunk[c] =
+                quantize_intensity(image.planes[c][i].to_f64().expect("float widens to f64"));
+        }
+    });
 
     let format = image::ImageFormat::from_path(path).map_err(|_| Error::UnsupportedFormat {
         path: path.to_path_buf(),
@@ -137,7 +139,14 @@ pub fn save_image<T: Float + Send + Sync>(image: &LinearImage<T>, path: &Path, o
         }
     }
 
-    encode(path, format, image.width as u32, image.height as u32, &rgb, icc_to_embed)
+    encode(
+        path,
+        format,
+        image.width as u32,
+        image.height as u32,
+        &rgb,
+        icc_to_embed,
+    )
 }
 
 fn encode(
@@ -152,11 +161,16 @@ fn encode(
 
     // Reject unsupported formats before creating (and truncating) the file.
     match format {
-        ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP | ImageFormat::Tiff
+        ImageFormat::Png
+        | ImageFormat::Jpeg
+        | ImageFormat::WebP
+        | ImageFormat::Tiff
         | ImageFormat::Bmp => {}
-        _ => return Err(Error::UnsupportedFormat {
-            path: path.to_path_buf(),
-        }),
+        _ => {
+            return Err(Error::UnsupportedFormat {
+                path: path.to_path_buf(),
+            });
+        }
     }
 
     let file = File::create(path).map_err(|e| Error::Write {
@@ -172,7 +186,8 @@ fn encode(
                 enc.set_icc_profile(icc.to_vec())
                     .map_err(|e| Error::Icc(e.to_string()))?;
             }
-            enc.write_image(rgb, width, height, color).map_err(Error::Encode)?;
+            enc.write_image(rgb, width, height, color)
+                .map_err(Error::Encode)?;
         }
         ImageFormat::Tiff => {
             let mut enc = image::codecs::tiff::TiffEncoder::new(writer);
@@ -180,23 +195,29 @@ fn encode(
                 enc.set_icc_profile(icc.to_vec())
                     .map_err(|e| Error::Icc(e.to_string()))?;
             }
-            enc.write_image(rgb, width, height, color).map_err(Error::Encode)?;
+            enc.write_image(rgb, width, height, color)
+                .map_err(Error::Encode)?;
         }
         ImageFormat::Jpeg => {
             let enc = image::codecs::jpeg::JpegEncoder::new(writer);
-            enc.write_image(rgb, width, height, color).map_err(Error::Encode)?;
+            enc.write_image(rgb, width, height, color)
+                .map_err(Error::Encode)?;
         }
         ImageFormat::WebP => {
             let enc = image::codecs::webp::WebPEncoder::new_lossless(writer);
-            enc.write_image(rgb, width, height, color).map_err(Error::Encode)?;
+            enc.write_image(rgb, width, height, color)
+                .map_err(Error::Encode)?;
         }
         ImageFormat::Bmp => {
             let enc = image::codecs::bmp::BmpEncoder::new(&mut writer);
-            enc.write_image(rgb, width, height, color).map_err(Error::Encode)?;
+            enc.write_image(rgb, width, height, color)
+                .map_err(Error::Encode)?;
         }
-        _ => return Err(Error::UnsupportedFormat {
-            path: path.to_path_buf(),
-        }),
+        _ => {
+            return Err(Error::UnsupportedFormat {
+                path: path.to_path_buf(),
+            });
+        }
     }
 
     Ok(())

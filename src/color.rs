@@ -178,7 +178,10 @@ mod tests {
     fn transfer_functions_round_trip() {
         for v in [0.0, 0.01, 0.04045, 0.1, 0.5, 0.9, 1.0] {
             let back = srgb_from_linear(srgb_to_linear(v));
-            assert!((back - v).abs() <= 1e-12, "round trip failed for {v}: {back}");
+            assert!(
+                (back - v).abs() <= 1e-12,
+                "round trip failed for {v}: {back}"
+            );
         }
     }
 
@@ -200,7 +203,10 @@ mod tests {
         ];
         for &(v, expected) in cases {
             let got = quantize_intensity(v);
-            assert_eq!(got, expected, "quantize_intensity({v}) = {got}, expected {expected}");
+            assert_eq!(
+                got, expected,
+                "quantize_intensity({v}) = {got}, expected {expected}"
+            );
         }
     }
 

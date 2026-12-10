@@ -52,45 +52,40 @@ pub fn generate<T: Float + Send + Sync>(image: &LinearImage<T>, geom: &Geometry)
 
     for (c, plane) in guide.iter_mut().enumerate() {
         let img = &image.planes[c];
-        plane
-            .par_chunks_mut(ow)
-            .enumerate()
-            .for_each(|(y2, row)| {
-                let sy = (geom.row_starts[y2] as i64 + off).clamp(0, h - 1);
-                // Rows of the (2n+1)-window around sy, reflected once per row
-                // (shared by every output pixel in this row).
-                let row_idx: Vec<usize> = (0..win)
-                    .map(|dy| reflect(sy - n + dy, h))
-                    .collect();
-                for (x2, cell) in row.iter_mut().enumerate() {
-                    let sx = (geom.col_starts[x2] as i64 + off).clamp(0, w - 1);
-                    let mut sum = T::zero();
-                    if sx >= n && sx + n < w {
-                        // Interior sample: the window needs no column
-                        // reflection, so each row contributes one contiguous
-                        // slice. Elements still fold into `sum` in the same
-                        // order as the reflected path, keeping the result
-                        // bit-identical.
-                        let start = (sx - n) as usize;
-                        let end = start + win as usize;
-                        for &ri in &row_idx {
-                            let base = ri * wu;
-                            for &v in &img[base + start..base + end] {
-                                sum = sum + v;
-                            }
-                        }
-                    } else {
-                        for &ri in &row_idx {
-                            let base = ri * wu;
-                            for dx in 0..win {
-                                let xi = reflect(sx - n + dx, w);
-                                sum = sum + img[base + xi];
-                            }
+        plane.par_chunks_mut(ow).enumerate().for_each(|(y2, row)| {
+            let sy = (geom.row_starts[y2] as i64 + off).clamp(0, h - 1);
+            // Rows of the (2n+1)-window around sy, reflected once per row
+            // (shared by every output pixel in this row).
+            let row_idx: Vec<usize> = (0..win).map(|dy| reflect(sy - n + dy, h)).collect();
+            for (x2, cell) in row.iter_mut().enumerate() {
+                let sx = (geom.col_starts[x2] as i64 + off).clamp(0, w - 1);
+                let mut sum = T::zero();
+                if sx >= n && sx + n < w {
+                    // Interior sample: the window needs no column
+                    // reflection, so each row contributes one contiguous
+                    // slice. Elements still fold into `sum` in the same
+                    // order as the reflected path, keeping the result
+                    // bit-identical.
+                    let start = (sx - n) as usize;
+                    let end = start + win as usize;
+                    for &ri in &row_idx {
+                        let base = ri * wu;
+                        for &v in &img[base + start..base + end] {
+                            sum = sum + v;
                         }
                     }
-                    *cell = quantize_intensity((sum / denom).to_f64().expect("float widens to f64"));
+                } else {
+                    for &ri in &row_idx {
+                        let base = ri * wu;
+                        for dx in 0..win {
+                            let xi = reflect(sx - n + dx, w);
+                            sum = sum + img[base + xi];
+                        }
+                    }
                 }
-            });
+                *cell = quantize_intensity((sum / denom).to_f64().expect("float widens to f64"));
+            }
+        });
     }
 
     guide

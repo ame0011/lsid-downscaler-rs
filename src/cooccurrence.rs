@@ -22,7 +22,13 @@ pub struct WeightLut<T: Float> {
 ///
 /// `quantized` holds one `width * height` plane per channel. `k` is the
 /// neighbourhood half-size; the paper recommends `k >= scale`.
-pub fn learn<T: Float>(quantized: &[Vec<u8>], width: usize, height: usize, k: usize, alpha: f64) -> WeightLut<T> {
+pub fn learn<T: Float>(
+    quantized: &[Vec<u8>],
+    width: usize,
+    height: usize,
+    k: usize,
+    alpha: f64,
+) -> WeightLut<T> {
     let tables = (0..quantized.len())
         .map(|c| {
             let hist = histogram(&quantized[c], width, height, k);
@@ -56,23 +62,17 @@ fn histogram(ch: &[u8], width: usize, height: usize, k: usize) -> Vec<u64> {
 
     (0..half)
         .into_par_iter()
-        .fold(
-            ScanState::new,
-            |mut state, idx| {
-                let (dy, dx) = half_offset(idx, k_eff, per_axis);
-                state.scan_and_merge(ch, w, h, dy, dx);
-                state
-            },
-        )
-        .reduce(
-            ScanState::new,
-            |mut a, b| {
-                for (slot, &count) in a.acc.iter_mut().zip(b.acc.iter()) {
-                    *slot += count;
-                }
-                a
-            },
-        )
+        .fold(ScanState::new, |mut state, idx| {
+            let (dy, dx) = half_offset(idx, k_eff, per_axis);
+            state.scan_and_merge(ch, w, h, dy, dx);
+            state
+        })
+        .reduce(ScanState::new, |mut a, b| {
+            for (slot, &count) in a.acc.iter_mut().zip(b.acc.iter()) {
+                *slot += count;
+            }
+            a
+        })
         .acc
 }
 
@@ -156,7 +156,11 @@ fn normalize_to_exp_lut<T: Float>(hist: &[u64], alpha: f64) -> Vec<T> {
     let mx = hist.iter().copied().max().unwrap_or(0);
     hist.iter()
         .map(|&count| {
-            let cnorm = if mx == 0 { 0.0 } else { count as f64 / mx as f64 };
+            let cnorm = if mx == 0 {
+                0.0
+            } else {
+                count as f64 / mx as f64
+            };
             NumCast::from((alpha * cnorm).exp()).expect("f64 is always castable")
         })
         .collect()
@@ -180,7 +184,8 @@ pub(crate) mod tests {
                         let ny = y as i64 + dy;
                         let nx = x as i64 + dx;
                         if ny >= 0 && ny < height as i64 && nx >= 0 && nx < width as i64 {
-                            hist[a as usize * 256 + ch[ny as usize * width + nx as usize] as usize] += 1;
+                            hist[a as usize * 256
+                                + ch[ny as usize * width + nx as usize] as usize] += 1;
                         }
                     }
                 }

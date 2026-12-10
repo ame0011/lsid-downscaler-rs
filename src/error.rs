@@ -20,11 +20,7 @@ pub enum Error {
 
     /// The scale factor leaves no output pixel.
     #[error("scale {scale}x leaves no output pixel for image ({width}x{height})")]
-    NoOutputPixels {
-        width: u32,
-        height: u32,
-        scale: f64,
-    },
+    NoOutputPixels { width: u32, height: u32, scale: f64 },
 
     /// The input file could not be read.
     #[error("failed to read '{path}': {source}")]

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
-use lsid_downscaler_rs::{downscale, io, Options, Result};
+use lsid_downscaler_rs::{Options, Result, downscale, io};
 use num_traits::Float;
 
 #[derive(Parser)]

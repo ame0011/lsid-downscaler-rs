@@ -28,7 +28,10 @@ use crate::error::Result;
 /// `f32`); both are monomorphised at compile time, so there is no runtime
 /// dispatch. The `f64` instantiation is bit-identical to the previous
 /// implementation.
-pub fn downscale<T: Float + Send + Sync>(image: &LinearImage<T>, options: &Options) -> Result<(LinearImage<T>, Timings)> {
+pub fn downscale<T: Float + Send + Sync>(
+    image: &LinearImage<T>,
+    options: &Options,
+) -> Result<(LinearImage<T>, Timings)> {
     let geom = crate::geometry::Geometry::new(image.width, image.height, options.scale)?;
 
     let t0 = Instant::now();
@@ -37,8 +40,13 @@ pub fn downscale<T: Float + Send + Sync>(image: &LinearImage<T>, options: &Optio
 
     let t1 = Instant::now();
     let quantized = quantize_planes(image);
-    let weights =
-        crate::cooccurrence::learn(&quantized, image.width, image.height, options.k, options.alpha);
+    let weights = crate::cooccurrence::learn(
+        &quantized,
+        image.width,
+        image.height,
+        options.k,
+        options.alpha,
+    );
     let t_cooc = t1.elapsed();
 
     let t2 = Instant::now();
