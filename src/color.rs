@@ -39,8 +39,8 @@ pub fn srgb_from_linear(v: f64) -> f64 {
 /// lookups instead of millions of `powf` calls.
 pub fn srgb_to_linear_lut() -> [f64; 256] {
     let mut lut = [0.0f64; 256];
-    for b in 0..256 {
-        lut[b] = srgb_to_linear(b as f64 / 255.0) * 255.0;
+    for (b, slot) in lut.iter_mut().enumerate() {
+        *slot = srgb_to_linear(b as f64 / 255.0) * 255.0;
     }
     lut
 }
@@ -145,9 +145,9 @@ mod tests {
     #[test]
     fn srgb_to_linear_lut_matches_function() {
         let lut = srgb_to_linear_lut();
-        for b in 0..256usize {
+        for (b, &entry) in lut.iter().enumerate() {
             let expected = srgb_to_linear(b as f64 / 255.0) * 255.0;
-            assert_eq!(lut[b], expected, "LUT mismatch at byte {b}");
+            assert_eq!(entry, expected, "LUT mismatch at byte {b}");
         }
     }
 
