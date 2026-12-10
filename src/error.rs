@@ -38,6 +38,11 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    /// The output path points at the input file, which would destroy the
+    /// source image.
+    #[error("output path '{path}' is the same file as the input; refusing to overwrite it")]
+    InputEqualsOutput { path: PathBuf },
+
     /// The input image could not be decoded.
     #[error("failed to decode image: {0}")]
     Decode(#[from] image::ImageError),

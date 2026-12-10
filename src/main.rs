@@ -1,10 +1,11 @@
 //! Command-line interface for the LSID downscaler.
 
+use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
-use lsid_downscaler_rs::{Options, Result, downscale, io};
+use lsid_downscaler_rs::{Error, Options, Result, downscale, io};
 use num_traits::Float;
 
 #[derive(Parser)]
@@ -65,9 +66,23 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<()> {
-    // Warn before the (potentially long) downscale runs, so the user learns
-    // about the imminent overwrite without waiting for the pipeline.
     if cli.output.exists() {
+        // Refuse to destroy the source image when input and output resolve to
+        // the same file. Canonicalising covers case differences (Windows),
+        // `./` prefixes, and symlinks; if the input cannot be canonicalised
+        // (e.g. it does not exist), skip the check and let `load_image`
+        // report the usual read error.
+        let same_file = fs::canonicalize(&cli.input)
+            .ok()
+            .zip(fs::canonicalize(&cli.output).ok())
+            .is_some_and(|(input, output)| input == output);
+        if same_file {
+            return Err(Error::InputEqualsOutput {
+                path: cli.output.clone(),
+            });
+        }
+        // Warn before the (potentially long) downscale runs, so the user
+        // learns about the imminent overwrite without waiting for the pipeline.
         eprintln!("warning: the output file already exists; it will be overwritten");
     }
     let options = Options {
