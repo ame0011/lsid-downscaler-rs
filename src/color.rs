@@ -221,6 +221,45 @@ mod tests {
     }
 
     #[test]
+    fn quantize_planes_f32_matches_f64() {
+        // The pipeline only ever stores LUT-domain values (EOTF outputs for
+        // 8-bit inputs); cast them to f32 and compare the quantised keys
+        // against the f64 evaluation. Rounding-boundary pixels may differ
+        // by 1; everything else must agree.
+        let lut = srgb_to_linear_lut();
+        let w = 32usize;
+        let h = 8usize;
+        let bytes: Vec<u8> = (0..w * h).map(|i| ((i * 37) % 256) as u8).collect();
+        let planes64: Vec<Vec<f64>> = (0..3)
+            .map(|_| bytes.iter().map(|&b| lut[b as usize]).collect())
+            .collect();
+        let planes32: Vec<Vec<f32>> = planes64
+            .iter()
+            .map(|p| p.iter().map(|&v| v as f32).collect())
+            .collect();
+        let img64 = LinearImage {
+            width: w,
+            height: h,
+            planes: planes64,
+        };
+        let img32 = LinearImage {
+            width: w,
+            height: h,
+            planes: planes32,
+        };
+        let q64 = quantize_planes(&img64);
+        let q32 = quantize_planes(&img32);
+        for c in 0..3 {
+            for i in 0..w * h {
+                assert!(
+                    (q64[c][i] as i32 - q32[c][i] as i32).unsigned_abs() <= 1,
+                    "key drift beyond ±1 at channel {c} pixel {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn icc_srgb_roundtrip_is_identity() {
         // An sRGB-tagged image converted sRGB -> sRGB is identity, which the
         // golden parity tests rely on.

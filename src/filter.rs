@@ -188,6 +188,64 @@ mod tests {
     }
 
     #[test]
+    fn f32_matches_f64_reference() {
+        // The same pseudo-random image in both precisions (the values are not
+        // exactly representable as f32). u8 keys may flip by ±1 at rounding
+        // boundaries and the accumulator rounds at f32 precision, but both
+        // results must stay close to the f64 run.
+        let w = 9usize;
+        let h = 7usize;
+        let img64 = make_image(w, h, |x, y| ((x * 53 + y * 97) % 256) as f64 / 3.0);
+        let planes32: Vec<Vec<f32>> = img64
+            .planes
+            .iter()
+            .map(|p| p.iter().map(|&v| v as f32).collect())
+            .collect();
+        let img32 = LinearImage {
+            width: w,
+            height: h,
+            planes: planes32,
+        };
+        let geom = Geometry::new(w, h, 3.0).unwrap();
+
+        let q64 = quantize_planes(&img64);
+        let q32 = quantize_planes(&img32);
+        let g64 = crate::guide::generate(&img64, &geom);
+        let g32 = crate::guide::generate(&img32, &geom);
+        for c in 0..3 {
+            // Quantized keys are input-sized, guide keys output-sized.
+            for i in 0..q64[c].len() {
+                assert!(
+                    (q64[c][i] as i32 - q32[c][i] as i32).unsigned_abs() <= 1,
+                    "quantized key drift at channel {c} pixel {i}"
+                );
+            }
+            for i in 0..g64[c].len() {
+                assert!(
+                    (g64[c][i] as i32 - g32[c][i] as i32).unsigned_abs() <= 1,
+                    "guide key drift at channel {c} pixel {i}"
+                );
+            }
+        }
+
+        let alpha = 2.5;
+        let weights64 = cooccurrence::learn::<f64>(&q64, w, h, 2, alpha);
+        let weights32 = cooccurrence::learn::<f32>(&q32, w, h, 2, alpha);
+        let out64 = apply(&img64, &q64, &g64, &weights64, &geom);
+        let out32 = apply(&img32, &q32, &g32, &weights32, &geom);
+        for c in 0..3 {
+            for i in 0..out64[c].len() {
+                assert!(
+                    (out64[c][i] - f64::from(out32[c][i])).abs() <= 1e-3,
+                    "channel {c} pixel {i}: {} vs {}",
+                    out64[c][i],
+                    out32[c][i]
+                );
+            }
+        }
+    }
+
+    #[test]
     fn window_alignment_with_impulse() {
         // alpha = 0 (uniform weights): an impulse at (r, c) contributes V/n^2
         // to exactly the output pixel whose window contains (r, c).
