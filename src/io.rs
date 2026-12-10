@@ -11,6 +11,7 @@ use std::io::BufWriter;
 use std::path::Path;
 
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat};
+use rayon::prelude::*;
 
 use crate::color::{icc_from_srgb, icc_to_srgb, quantize_intensity, srgb_to_linear_lut};
 use crate::data::LinearImage;
@@ -62,12 +63,18 @@ pub fn load_image(path: &Path) -> Result<LoadedImage> {
 
     let n = width * height;
     let lut = srgb_to_linear_lut();
-    let mut planes = vec![vec![0.0f64; n]; 3];
-    for i in 0..n {
-        for c in 0..3 {
-            planes[c][i] = lut[rgb[i * 3 + c] as usize];
-        }
-    }
+    // Each plane element is an independent table lookup, so channels and
+    // pixels are processed in parallel; the result is bit-identical to the
+    // serial loop.
+    let planes: Vec<Vec<f64>> = (0..3)
+        .into_par_iter()
+        .map(|c| {
+            (0..n)
+                .into_par_iter()
+                .map(|i| lut[rgb[i * 3 + c] as usize])
+                .collect()
+        })
+        .collect();
 
     Ok(LoadedImage {
         image: LinearImage {
@@ -88,11 +95,16 @@ pub fn load_image(path: &Path) -> Result<LoadedImage> {
 pub fn save_image(image: &LinearImage, path: &Path, original_icc: Option<&[u8]>) -> Result<()> {
     let n = image.width * image.height;
     let mut rgb = vec![0u8; n * 3];
-    for i in 0..n {
-        for c in 0..3 {
-            rgb[i * 3 + c] = quantize_intensity(image.planes[c][i]);
-        }
-    }
+    // One chunk per pixel of the interleaved buffer; quantisation is
+    // independent per pixel, so the buffer is filled in parallel and the
+    // result is bit-identical to the serial loop.
+    rgb.par_chunks_mut(3)
+        .enumerate()
+        .for_each(|(i, chunk)| {
+            for c in 0..3 {
+                chunk[c] = quantize_intensity(image.planes[c][i]);
+            }
+        });
 
     let format = image::ImageFormat::from_path(path).map_err(|_| Error::UnsupportedFormat {
         path: path.to_path_buf(),
