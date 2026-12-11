@@ -73,7 +73,7 @@ lsid-downscaler <INPUT> <OUTPUT> -p f32
 入力画像サイズ6016x4512、`--scale 4` `--k 3` `--alpha 5`  
 [hyperfine](https://github.com/sharkdp/hyperfine) で計測
 
-`hyperfine --warmup 3 --runs 5 'target/release/lsid-downscaler.exe testdata/largepicture.jpg R:\test.png'`
+`hyperfine --warmup 3 --runs 5 'target/release/lsid-downscaler.exe --scale 4 --k 4 --alpha 5 testdata/largepicture.jpg R:\test.png'`
 
 | Mean Wall Time [ms] | σ | min | max |
 |---------------------|----|-----|-----|
