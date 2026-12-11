@@ -70,14 +70,14 @@ lsid-downscaler <INPUT> <OUTPUT> -p f32
 | CPU | AMD Ryzen 7 7700 (8コア / 16スレッド) |
 | メモリ | 64 GB (使用可能: 約63.7 GB) |
 
-入力画像サイズ6016x4512、`--scale 4` `--k 3` `--alpha 5`  
+入力画像サイズ6016x4512、`--scale 4` `--k 4` `--alpha 5`  
 [hyperfine](https://github.com/sharkdp/hyperfine) で計測
 
-`hyperfine --warmup 3 --runs 5 'target/release/lsid-downscaler.exe --scale 4 --k 4 --alpha 5 testdata/largepicture.jpg R:\test.png'`
+`hyperfine --warmup 3 --runs 5 'target/release/lsid-downscaler.exe --scale 4 --k 4 --alpha 5 testdata/largepicture.jpg -'`
 
 | Mean Wall Time [ms] | σ | min | max |
 |---------------------|----|-----|-----|
-| 605.2 ± 7.0 | 2.6 | 601.8 | 608.6 |
+| 650.9 | 2.1 | 648.1 | 653.4 |
 
 ### メモ
 
