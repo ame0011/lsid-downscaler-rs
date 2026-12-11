@@ -1,5 +1,8 @@
 # lsid-downscaler-rs
 
+[![CI](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml)
+[![Release](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml)
+
 画像の高性能なダウンスケーラーであるLSIDのRustによる高速実装です。
 効率と実用性を重視しています。
 
