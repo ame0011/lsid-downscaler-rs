@@ -43,7 +43,7 @@ struct Cli {
     /// Floating-point precision of the pipeline. `f64` matches the reference
     /// implementation; `f32` halves the memory footprint and speeds up the
     /// filter, at the cost of rare +-1 rounding differences in the output.
-    #[arg(long, value_enum, default_value_t = Precision::F64)]
+    #[arg(short, long, value_enum, default_value_t = Precision::F64)]
     precision: Precision,
 
     /// Image format for standard-output (`-`) writes; the default is png.

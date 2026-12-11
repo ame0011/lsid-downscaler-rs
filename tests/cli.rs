@@ -73,7 +73,7 @@ fn help_lists_usage() {
         .success()
         .stdout(predicate::str::contains("Usage:"))
         .stdout(predicate::str::contains("-s, --scale"))
-        .stdout(predicate::str::contains("--precision"));
+        .stdout(predicate::str::contains("-p, --precision"));
 }
 
 #[test]
@@ -213,6 +213,8 @@ fn short_flags_work_like_long_flags() {
         .arg("5")
         .arg("-k")
         .arg("2")
+        .arg("-p")
+        .arg("f32")
         .assert()
         .success();
     // 64 / 4 = 16; `-k` only affects the weighting, not the output size.
