@@ -41,6 +41,14 @@ cargo run -- --scale 4 <INPUT> <OUTPUT>
 
 入出力可能な形式は[imageクレートの対応形式](https://docs.rs/image/latest/image/codecs/index.html#supported-formats)を参照してください。
 
+ヒント: ImageMagickなどその他のツールと組み合わせることで非対応の形式でも入出力できるようになります。
+
+```bash
+magick input.heic png:- | lsid-downscaler --scale 4 - output.png
+lsid-downscaler --scale 4 input.png - | cjxl --effort=8 --distance=2.0 - output.jxl
+magick input.jxl png:- | lsid-downscaler --scale 4 - - | magick - output.jxl
+```
+
 ### ⚖精度選択
 
 既定で倍精度 (`f64`) で動作し[参照実装](https://github.com/ame0011/lsid-downscaler)と一致します。速度・省メモリ重視の場合は単精度 (`f32`) に切り替えられます:
