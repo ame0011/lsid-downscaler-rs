@@ -8,7 +8,7 @@
 
 use std::fs::File;
 use std::io::{BufRead, BufWriter, Cursor, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat};
 use num_traits::{Float, NumCast};
@@ -17,6 +17,13 @@ use rayon::prelude::*;
 use crate::color::{icc_from_srgb, icc_to_srgb, quantize_intensity, srgb_to_linear_lut};
 use crate::data::LinearImage;
 use crate::error::{Error, Result};
+
+/// Pseudo-path used in error messages for data that does not come from a
+/// named file, e.g. when reading a pipe.
+pub const STDIN_LABEL: &str = "<stdin>";
+
+/// Pseudo-path used in error messages for the standard-output writer.
+pub const STDOUT_LABEL: &str = "<stdout>";
 
 /// An image loaded from disk together with its embedded ICC profile, if any.
 pub struct LoadedImage<T: Float> {
@@ -44,6 +51,22 @@ pub fn load_image<T: Float + Send + Sync>(path: &Path) -> Result<LoadedImage<T>>
         path: path.to_path_buf(),
         source: e,
     })?;
+    decode_reader::<T, _>(reader)
+}
+
+/// Load an image from raw bytes — e.g. read from a pipe — into linear-light
+/// RGB planes; the format is detected from the content, exactly as for
+/// [`load_image`].
+///
+/// The format probe cannot fail with an I/O error on in-memory bytes; should
+/// it ever, the error is reported under [`STDIN_LABEL`].
+pub fn load_image_from_bytes<T: Float + Send + Sync>(bytes: &[u8]) -> Result<LoadedImage<T>> {
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| Error::Read {
+            path: PathBuf::from(STDIN_LABEL),
+            source: e,
+        })?;
     decode_reader::<T, _>(reader)
 }
 
@@ -127,7 +150,23 @@ pub fn save_image<T: Float + Send + Sync>(
         path: path.to_path_buf(),
         source: e,
     })?;
-    encode_planes(image, format, original_icc, BufWriter::new(file), path)
+    encode_planes(image, format, original_icc, file, path)
+}
+
+/// Save a linear-light image to `writer` — e.g. the standard output — as
+/// 8-bit sRGB.
+///
+/// `format` selects the encoder, because a pipe carries no file name to
+/// infer one from; ICC re-embedding works as in [`save_image`] when the
+/// format can carry a profile. Errors that name a destination use
+/// [`STDOUT_LABEL`].
+pub fn save_image_to_writer<T: Float + Send + Sync, W: Write>(
+    image: &LinearImage<T>,
+    format: ImageFormat,
+    original_icc: Option<&[u8]>,
+    writer: W,
+) -> Result<()> {
+    encode_planes(image, format, original_icc, writer, Path::new(STDOUT_LABEL))
 }
 
 /// Formats [`encode_planes`] can write.
@@ -145,6 +184,9 @@ fn is_encodable(format: ImageFormat) -> bool {
 /// Quantises the planes to 8-bit sRGB (converting back into the original ICC
 /// profile when the format can carry it) and encodes them into `writer`.
 ///
+/// The writer is buffered internally; the final flush is reported as
+/// [`Error::Write`] so a failing pipe does not exit silently.
+///
 /// `label` names the destination in error messages; the unsupported-format
 /// fall-through is unreachable for callers that checked [`is_encodable`] or
 /// only pass encodable formats.
@@ -152,7 +194,7 @@ fn encode_planes<T: Float + Send + Sync, W: Write>(
     image: &LinearImage<T>,
     format: ImageFormat,
     original_icc: Option<&[u8]>,
-    mut writer: W,
+    writer: W,
     label: &Path,
 ) -> Result<()> {
     let n = image.width * image.height;
@@ -183,12 +225,13 @@ fn encode_planes<T: Float + Send + Sync, W: Write>(
         }
     }
 
+    let mut writer = BufWriter::new(writer);
     let color = ExtendedColorType::Rgb8;
     let width = image.width as u32;
     let height = image.height as u32;
     match format {
         ImageFormat::Png => {
-            let mut enc = image::codecs::png::PngEncoder::new(writer);
+            let mut enc = image::codecs::png::PngEncoder::new(&mut writer);
             if let Some(icc) = icc_to_embed {
                 enc.set_icc_profile(icc.to_vec())
                     .map_err(|e| Error::Icc(e.to_string()))?;
@@ -214,12 +257,12 @@ fn encode_planes<T: Float + Send + Sync, W: Write>(
             })?;
         }
         ImageFormat::Jpeg => {
-            let enc = image::codecs::jpeg::JpegEncoder::new(writer);
+            let enc = image::codecs::jpeg::JpegEncoder::new(&mut writer);
             enc.write_image(&rgb, width, height, color)
                 .map_err(Error::Encode)?;
         }
         ImageFormat::WebP => {
-            let enc = image::codecs::webp::WebPEncoder::new_lossless(writer);
+            let enc = image::codecs::webp::WebPEncoder::new_lossless(&mut writer);
             enc.write_image(&rgb, width, height, color)
                 .map_err(Error::Encode)?;
         }
@@ -234,6 +277,11 @@ fn encode_planes<T: Float + Send + Sync, W: Write>(
             });
         }
     }
+
+    writer.flush().map_err(|e| Error::Write {
+        path: label.to_path_buf(),
+        source: e,
+    })?;
 
     Ok(())
 }

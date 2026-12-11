@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;
+use image::{ImageDecoder, ImageEncoder};
 use predicates::prelude::*;
 use tempfile::TempDir;
 
@@ -26,6 +27,32 @@ fn make_input(dir: &TempDir) -> PathBuf {
         .save(&path)
         .expect("write test input PNG");
     path
+}
+
+/// The bytes of [`make_input`]'s image, for feeding the binary through a
+/// pipe.
+fn make_input_bytes() -> Vec<u8> {
+    let dir = TempDir::new().unwrap();
+    fs::read(make_input(&dir)).expect("read the generated test PNG")
+}
+
+/// A 64x64 PNG carrying the Little CMS sRGB profile as its embedded ICC
+/// profile, as bytes.
+fn make_icc_input_bytes() -> Vec<u8> {
+    let icc = lcms2::Profile::new_srgb()
+        .icc()
+        .expect("sRGB profile serialization");
+    let mut img = image::RgbImage::new(64, 64);
+    for (i, px) in img.pixels_mut().enumerate() {
+        let v = (i as u32 as u8).wrapping_mul(3);
+        *px = image::Rgb([v, v.wrapping_add(7), v.wrapping_add(13)]);
+    }
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    let mut enc = image::codecs::png::PngEncoder::new(&mut cursor);
+    enc.set_icc_profile(icc).expect("embed the sRGB profile");
+    enc.write_image(img.as_raw(), 64, 64, image::ExtendedColorType::Rgb8)
+        .expect("encode the test PNG");
+    cursor.into_inner()
 }
 
 fn cmd() -> Command {
@@ -201,4 +228,147 @@ fn timings_are_printed_to_stderr() {
         .assert()
         .success()
         .stderr(predicate::str::contains("total"));
+}
+
+#[test]
+fn stdin_input_writes_output_file() {
+    let dir = TempDir::new().unwrap();
+    let output = dir.path().join("out.png");
+    cmd()
+        .arg("-")
+        .arg(&output)
+        .arg("--scale")
+        .arg("4")
+        .write_stdin(make_input_bytes())
+        .assert()
+        .success();
+    // 64 / 4 = 16.
+    assert_eq!(image_size(&output), (16, 16));
+}
+
+#[test]
+fn stdout_output_is_a_decodable_png() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let out = cmd()
+        .arg(&input)
+        .arg("-")
+        .arg("--scale")
+        .arg("4")
+        .output()
+        .expect("run the binary");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // PNG magic, then a decodable 16x16 image.
+    assert!(
+        out.stdout
+            .starts_with(&[0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n']),
+        "stdout does not start with the PNG magic bytes"
+    );
+    let img = image::load_from_memory(&out.stdout).expect("decode the stdout PNG");
+    assert_eq!((img.width(), img.height()), (16, 16));
+}
+
+#[test]
+fn stdin_to_stdout_roundtrip() {
+    let out = cmd()
+        .arg("-")
+        .arg("-")
+        .arg("--scale")
+        .arg("4")
+        .write_stdin(make_input_bytes())
+        .output()
+        .expect("run the binary");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let img = image::load_from_memory(&out.stdout).expect("decode the stdout PNG");
+    assert_eq!((img.width(), img.height()), (16, 16));
+}
+
+#[test]
+fn format_flag_selects_jpeg_for_stdout() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let out = cmd()
+        .arg(&input)
+        .arg("-")
+        .arg("--format")
+        .arg("jpeg")
+        .output()
+        .expect("run the binary");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        out.stdout.starts_with(&[0xFF, 0xD8, 0xFF]),
+        "stdout does not start with the JPEG magic bytes"
+    );
+    let img = image::load_from_memory(&out.stdout).expect("decode the stdout JPEG");
+    assert_eq!((img.width(), img.height()), (16, 16));
+}
+
+#[test]
+fn format_flag_with_file_output_is_rejected() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    cmd()
+        .arg(&input)
+        .arg(&output)
+        .arg("--format")
+        .arg("png")
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("--format"));
+    // The rejected run must not leave a file behind.
+    assert!(!output.exists());
+}
+
+#[test]
+fn garbage_stdin_is_a_decode_error() {
+    let dir = TempDir::new().unwrap();
+    let output = dir.path().join("out.png");
+    cmd()
+        .arg("-")
+        .arg(&output)
+        .write_stdin(b"this is not an image".as_slice())
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("failed to decode image"));
+    assert!(!output.exists());
+}
+
+#[test]
+fn icc_profile_survives_a_pipe_roundtrip() {
+    let icc = lcms2::Profile::new_srgb()
+        .icc()
+        .expect("sRGB profile serialization");
+    let out = cmd()
+        .arg("-")
+        .arg("-")
+        .arg("--scale")
+        .arg("4")
+        .write_stdin(make_icc_input_bytes())
+        .output()
+        .expect("run the binary");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut decoder = image::codecs::png::PngDecoder::new(std::io::Cursor::new(&out.stdout))
+        .expect("decode the output PNG");
+    // The original profile bytes are re-embedded verbatim.
+    assert_eq!(
+        decoder.icc_profile().expect("read the iCCP chunk"),
+        Some(icc)
+    );
 }

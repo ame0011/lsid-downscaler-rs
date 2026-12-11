@@ -30,6 +30,11 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    /// `-` was given as the input, but standard input is attached to a
+    /// terminal, so no image would ever arrive.
+    #[error("standard input is a terminal; pipe an image in or pass an input file path")]
+    StdinIsTerminal,
+
     /// The output file could not be written.
     #[error("failed to write '{path}': {source}")]
     Write {
@@ -50,6 +55,11 @@ pub enum Error {
     /// The output path has no supported image format.
     #[error("unsupported output format for '{path}'")]
     UnsupportedFormat { path: PathBuf },
+
+    /// `--format` was given while the output is a file path; a file's format
+    /// comes from its extension.
+    #[error("--format only applies when the output is '-' (standard output)")]
+    FormatWithFileOutput,
 
     /// The output image could not be encoded.
     #[error("failed to encode image: {0}")]

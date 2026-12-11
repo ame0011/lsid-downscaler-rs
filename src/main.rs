@@ -1,10 +1,12 @@
 //! Command-line interface for the LSID downscaler.
 
 use std::fs;
-use std::path::PathBuf;
+use std::io::{IsTerminal, Read};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
+use image::ImageFormat;
 use lsid_downscaler_rs::{Error, Options, Result, downscale, io};
 use num_traits::Float;
 
@@ -15,10 +17,11 @@ use num_traits::Float;
     version
 )]
 struct Cli {
-    /// Input image path.
+    /// Input image path; `-` reads the image from standard input.
     input: PathBuf,
 
-    /// Output image path; the format is inferred from the extension.
+    /// Output image path; the format is inferred from the extension, or `-`
+    /// writes the image to standard output (see `--format`).
     output: PathBuf,
 
     /// Downscaling factor; must be a finite number greater than 1.
@@ -43,6 +46,12 @@ struct Cli {
     #[arg(long, value_enum, default_value_t = Precision::F64)]
     precision: Precision,
 
+    /// Image format for standard-output (`-`) writes; the default is png.
+    /// A file output takes its format from its extension and rejects
+    /// `--format`.
+    #[arg(long, value_enum)]
+    format: Option<OutputFormat>,
+
     /// Print per-stage timings to stderr.
     #[arg(long)]
     timings: bool,
@@ -54,6 +63,34 @@ enum Precision {
     F32,
     /// Double precision: matches the reference implementation.
     F64,
+}
+
+/// Image formats for standard-output (`-`) writes; a pipe carries no file
+/// name to infer a format from.
+#[derive(ValueEnum, Clone, Copy, PartialEq, Eq)]
+enum OutputFormat {
+    /// Lossless PNG; can carry an ICC profile.
+    Png,
+    /// JPEG (lossy).
+    Jpeg,
+    /// Lossless WebP.
+    Webp,
+    /// TIFF; can carry an ICC profile.
+    Tiff,
+    /// BMP.
+    Bmp,
+}
+
+impl OutputFormat {
+    fn image_format(self) -> ImageFormat {
+        match self {
+            OutputFormat::Png => ImageFormat::Png,
+            OutputFormat::Jpeg => ImageFormat::Jpeg,
+            OutputFormat::Webp => ImageFormat::WebP,
+            OutputFormat::Tiff => ImageFormat::Tiff,
+            OutputFormat::Bmp => ImageFormat::Bmp,
+        }
+    }
 }
 
 fn main() -> ExitCode {
@@ -68,7 +105,13 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<()> {
-    if cli.output.exists() {
+    let to_stdout = cli.output.as_path() == Path::new("-");
+    // A file output takes its format from its extension; `--format` only
+    // applies to the standard-output pipe.
+    if cli.format.is_some() && !to_stdout {
+        return Err(Error::FormatWithFileOutput);
+    }
+    if !to_stdout && cli.output.exists() {
         // Refuse to destroy the source image when input and output resolve to
         // the same file. Canonicalising covers case differences (Windows),
         // `./` prefixes, and symlinks; if the input cannot be canonicalised
@@ -103,9 +146,23 @@ fn run(cli: &Cli) -> Result<()> {
 }
 
 fn run_with<T: Float + Send + Sync>(cli: &Cli, options: &Options) -> Result<()> {
-    let loaded = io::load_image::<T>(&cli.input)?;
+    let loaded = if cli.input.as_path() == Path::new("-") {
+        load_stdin_image::<T>()?
+    } else {
+        io::load_image::<T>(&cli.input)?
+    };
     let (output, timings) = downscale(&loaded.image, options)?;
-    io::save_image(&output, &cli.output, loaded.original_icc.as_deref())?;
+    if cli.output.as_path() == Path::new("-") {
+        let format = cli.format.unwrap_or(OutputFormat::Png).image_format();
+        io::save_image_to_writer(
+            &output,
+            format,
+            loaded.original_icc.as_deref(),
+            std::io::stdout().lock(),
+        )?;
+    } else {
+        io::save_image(&output, &cli.output, loaded.original_icc.as_deref())?;
+    }
 
     if cli.timings {
         eprintln!(
@@ -117,4 +174,21 @@ fn run_with<T: Float + Send + Sync>(cli: &Cli, options: &Options) -> Result<()> 
         );
     }
     Ok(())
+}
+
+/// Read all of standard input and decode it as an image.
+fn load_stdin_image<T: Float + Send + Sync>() -> Result<io::LoadedImage<T>> {
+    // Reading a terminal would block forever with no way to send an image.
+    if std::io::stdin().is_terminal() {
+        return Err(Error::StdinIsTerminal);
+    }
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .lock()
+        .read_to_end(&mut bytes)
+        .map_err(|e| Error::Read {
+            path: PathBuf::from(io::STDIN_LABEL),
+            source: e,
+        })?;
+    io::load_image_from_bytes::<T>(&bytes)
 }
