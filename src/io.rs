@@ -7,7 +7,7 @@
 //! target format can carry an ICC profile, re-embeds the original profile.
 
 use std::fs::File;
-use std::io::BufWriter;
+use std::io::{BufRead, BufWriter, Cursor, Seek, Write};
 use std::path::Path;
 
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat};
@@ -44,7 +44,14 @@ pub fn load_image<T: Float + Send + Sync>(path: &Path) -> Result<LoadedImage<T>>
         path: path.to_path_buf(),
         source: e,
     })?;
+    decode_reader::<T, _>(reader)
+}
 
+/// Decode an image of a detected format, convert an embedded ICC profile to
+/// sRGB, and linearise the pixels into the 0-255 planes used by the pipeline.
+fn decode_reader<T: Float + Send + Sync, R: BufRead + Seek>(
+    reader: image::ImageReader<R>,
+) -> Result<LoadedImage<T>> {
     // The ICC profile is only reachable through the decoder, so decode via the
     // decoder explicitly instead of `ImageReader::decode` (which drops it).
     let mut decoder = reader.into_decoder()?;
@@ -107,6 +114,47 @@ pub fn save_image<T: Float + Send + Sync>(
     path: &Path,
     original_icc: Option<&[u8]>,
 ) -> Result<()> {
+    let format = ImageFormat::from_path(path).map_err(|_| Error::UnsupportedFormat {
+        path: path.to_path_buf(),
+    })?;
+    // Reject unsupported formats before creating (and truncating) the file.
+    if !is_encodable(format) {
+        return Err(Error::UnsupportedFormat {
+            path: path.to_path_buf(),
+        });
+    }
+    let file = File::create(path).map_err(|e| Error::Write {
+        path: path.to_path_buf(),
+        source: e,
+    })?;
+    encode_planes(image, format, original_icc, BufWriter::new(file), path)
+}
+
+/// Formats [`encode_planes`] can write.
+fn is_encodable(format: ImageFormat) -> bool {
+    matches!(
+        format,
+        ImageFormat::Png
+            | ImageFormat::Jpeg
+            | ImageFormat::WebP
+            | ImageFormat::Tiff
+            | ImageFormat::Bmp
+    )
+}
+
+/// Quantises the planes to 8-bit sRGB (converting back into the original ICC
+/// profile when the format can carry it) and encodes them into `writer`.
+///
+/// `label` names the destination in error messages; the unsupported-format
+/// fall-through is unreachable for callers that checked [`is_encodable`] or
+/// only pass encodable formats.
+fn encode_planes<T: Float + Send + Sync, W: Write>(
+    image: &LinearImage<T>,
+    format: ImageFormat,
+    original_icc: Option<&[u8]>,
+    mut writer: W,
+    label: &Path,
+) -> Result<()> {
     let n = image.width * image.height;
     let mut rgb = vec![0u8; n * 3];
     // One chunk per pixel of the interleaved buffer; quantisation is
@@ -118,10 +166,6 @@ pub fn save_image<T: Float + Send + Sync>(
                 quantize_intensity(image.planes[c][i].to_f64().expect("float widens to f64"));
         }
     });
-
-    let format = image::ImageFormat::from_path(path).map_err(|_| Error::UnsupportedFormat {
-        path: path.to_path_buf(),
-    })?;
 
     // Only PNG and TIFF implement ICC embedding in the `image` crate.
     let icc_supported = matches!(format, ImageFormat::Png | ImageFormat::Tiff);
@@ -139,83 +183,54 @@ pub fn save_image<T: Float + Send + Sync>(
         }
     }
 
-    encode(
-        path,
-        format,
-        image.width as u32,
-        image.height as u32,
-        &rgb,
-        icc_to_embed,
-    )
-}
-
-fn encode(
-    path: &Path,
-    format: ImageFormat,
-    width: u32,
-    height: u32,
-    rgb: &[u8],
-    icc: Option<&[u8]>,
-) -> Result<()> {
     let color = ExtendedColorType::Rgb8;
-
-    // Reject unsupported formats before creating (and truncating) the file.
-    match format {
-        ImageFormat::Png
-        | ImageFormat::Jpeg
-        | ImageFormat::WebP
-        | ImageFormat::Tiff
-        | ImageFormat::Bmp => {}
-        _ => {
-            return Err(Error::UnsupportedFormat {
-                path: path.to_path_buf(),
-            });
-        }
-    }
-
-    let file = File::create(path).map_err(|e| Error::Write {
-        path: path.to_path_buf(),
-        source: e,
-    })?;
-    let mut writer = BufWriter::new(file);
-
+    let width = image.width as u32;
+    let height = image.height as u32;
     match format {
         ImageFormat::Png => {
             let mut enc = image::codecs::png::PngEncoder::new(writer);
-            if let Some(icc) = icc {
+            if let Some(icc) = icc_to_embed {
                 enc.set_icc_profile(icc.to_vec())
                     .map_err(|e| Error::Icc(e.to_string()))?;
             }
-            enc.write_image(rgb, width, height, color)
+            enc.write_image(&rgb, width, height, color)
                 .map_err(Error::Encode)?;
         }
         ImageFormat::Tiff => {
-            let mut enc = image::codecs::tiff::TiffEncoder::new(writer);
-            if let Some(icc) = icc {
+            // TIFF encoding seeks back to patch IFD offsets, which a pipe
+            // cannot do; encode into memory and stream the result
+            // (downscaled outputs are small).
+            let mut mem = Cursor::new(Vec::new());
+            let mut enc = image::codecs::tiff::TiffEncoder::new(&mut mem);
+            if let Some(icc) = icc_to_embed {
                 enc.set_icc_profile(icc.to_vec())
                     .map_err(|e| Error::Icc(e.to_string()))?;
             }
-            enc.write_image(rgb, width, height, color)
+            enc.write_image(&rgb, width, height, color)
                 .map_err(Error::Encode)?;
+            writer.write_all(mem.get_ref()).map_err(|e| Error::Write {
+                path: label.to_path_buf(),
+                source: e,
+            })?;
         }
         ImageFormat::Jpeg => {
             let enc = image::codecs::jpeg::JpegEncoder::new(writer);
-            enc.write_image(rgb, width, height, color)
+            enc.write_image(&rgb, width, height, color)
                 .map_err(Error::Encode)?;
         }
         ImageFormat::WebP => {
             let enc = image::codecs::webp::WebPEncoder::new_lossless(writer);
-            enc.write_image(rgb, width, height, color)
+            enc.write_image(&rgb, width, height, color)
                 .map_err(Error::Encode)?;
         }
         ImageFormat::Bmp => {
             let enc = image::codecs::bmp::BmpEncoder::new(&mut writer);
-            enc.write_image(rgb, width, height, color)
+            enc.write_image(&rgb, width, height, color)
                 .map_err(Error::Encode)?;
         }
         _ => {
             return Err(Error::UnsupportedFormat {
-                path: path.to_path_buf(),
+                path: label.to_path_buf(),
             });
         }
     }
