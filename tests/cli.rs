@@ -1,4 +1,4 @@
-//! End-to-end tests for the `lsid-downscaler-rs` command-line interface.
+//! End-to-end tests for the `lsid-downscaler` command-line interface.
 //!
 //! These spawn the compiled binary (via `assert_cmd`) and check argument
 //! parsing, exit codes, stderr/stdout messages, and the written output file.
@@ -56,7 +56,7 @@ fn make_icc_input_bytes() -> Vec<u8> {
 }
 
 fn cmd() -> Command {
-    Command::cargo_bin("lsid-downscaler-rs").expect("binary is built by cargo test")
+    Command::cargo_bin("lsid-downscaler").expect("binary is built by cargo test")
 }
 
 /// Read back a saved image's dimensions.

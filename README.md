@@ -15,7 +15,7 @@
 4分の1に縮小する:
 
 ```bash
-lsid-downscaler-rs --scale 4 <INPUT> <OUTPUT>
+lsid-downscaler --scale 4 <INPUT> <OUTPUT>
 ```
 
 `--k` の既定値は `--scale` の切り上げ (`ceil(scale)`) です。例: `--scale 4` → `k=4`、`--scale 2.5` → `k=3`。
@@ -23,9 +23,9 @@ lsid-downscaler-rs --scale 4 <INPUT> <OUTPUT>
 パイプからの入出力:
 
 ```bash
-lsid-downscaler-rs input.jpg - > out.png                        # パイプに出力
-cat input.jpg | lsid-downscaler-rs - out.png                    # パイプから入力
-lsid-downscaler-rs --format webp - - < input.jpg > out.webp     # 両方パイプ、WebP出力
+lsid-downscaler input.jpg - > out.png                           # パイプに出力
+cat input.jpg | lsid-downscaler - out.png                       # パイプから入力
+lsid-downscaler --format webp - - < input.jpg > out.webp        # 両方パイプ、WebP出力
 ```
 
 `--format` で出力形式を選べます(既定は PNG)。
@@ -46,7 +46,7 @@ cargo run -- --scale 4 <INPUT> <OUTPUT>
 既定で倍精度 (`f64`) で動作し[参照実装](https://github.com/ame0011/lsid-downscaler)と一致します。速度・省メモリ重視の場合は単精度 (`f32`) に切り替えられます:
 
 ```bash
-lsid-downscaler-rs <INPUT> <OUTPUT> --precision f32
+lsid-downscaler <INPUT> <OUTPUT> --precision f32
 ```
 
 単精度モードでは使用メモリがほぼ半減しフィルタも少しだけ高速になりますが、丸め誤差により出力ピクセルが稀に ±1 変化することがあります(テスト画像では差分ピクセル0.006%程度)。
@@ -64,7 +64,7 @@ lsid-downscaler-rs <INPUT> <OUTPUT> --precision f32
 入力画像サイズ6016x4512、`--scale 4` `--k 3` `--alpha 5`  
 [hyperfine](https://github.com/sharkdp/hyperfine) で計測
 
-`hyperfine --warmup 3 --runs 5 --export-markdown R:/hyperfine.md 'target/release/lsid-downscaler-rs.exe testdata/largepicture.jpg R:\test.png'`
+`hyperfine --warmup 3 --runs 5 --export-markdown R:/hyperfine.md 'target/release/lsid-downscaler.exe testdata/largepicture.jpg R:\test.png'`
 
 | Mean Wall Time [ms] | σ | min | max |
 |---------------------|----|-----|-----|

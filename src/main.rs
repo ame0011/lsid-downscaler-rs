@@ -7,12 +7,12 @@ use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
 use image::ImageFormat;
-use lsid_downscaler_rs::{Error, Options, Result, downscale, io};
+use lsid_downscaler::{Error, Options, Result, downscale, io};
 use num_traits::Float;
 
 #[derive(Parser)]
 #[command(
-    name = "lsid-downscaler-rs",
+    name = "lsid-downscaler",
     about = "High-quality image downscaling with LSID (co-occurrence-guided kernel filtering)",
     version
 )]

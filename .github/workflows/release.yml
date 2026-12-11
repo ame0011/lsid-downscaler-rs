@@ -64,14 +64,14 @@ jobs:
       - name: Archive (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path "target/${{ matrix.target }}/release/lsid-downscaler-rs.exe" -DestinationPath "lsid-downscaler-rs-${{ matrix.target }}.zip"
+        run: Compress-Archive -Path "target/${{ matrix.target }}/release/lsid-downscaler.exe" -DestinationPath "lsid-downscaler-${{ matrix.target }}.zip"
       - name: Archive (Unix)
         if: runner.os != 'Windows'
-        run: tar -czf "lsid-downscaler-rs-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" "lsid-downscaler-rs"
+        run: tar -czf "lsid-downscaler-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" "lsid-downscaler"
       - uses: actions/upload-artifact@v7
         with:
-          name: lsid-downscaler-rs-${{ matrix.target }}
-          path: lsid-downscaler-rs-${{ matrix.target }}.*
+          name: lsid-downscaler-${{ matrix.target }}
+          path: lsid-downscaler-${{ matrix.target }}.*
           if-no-files-found: error
 
   release:
@@ -84,7 +84,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          pattern: lsid-downscaler-rs-*
+          pattern: lsid-downscaler-*
           path: dist
           merge-multiple: true
       - uses: softprops/action-gh-release@v3
