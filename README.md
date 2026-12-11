@@ -75,9 +75,10 @@ lsid-downscaler <INPUT> <OUTPUT> -p f32
 
 `hyperfine --warmup 3 --runs 5 'target/release/lsid-downscaler.exe --scale 4 --k 4 --alpha 5 testdata/largepicture.jpg -'`
 
-| Mean Wall Time [ms] | σ  |  min  |  max  |
-|---------------------|-----|-------|-------|
-| 650.9               | 2.1 | 648.1 | 653.4 |
+| 精度 | Mean Wall Time [ms] |  σ  |  min  |  max  |
+|------|---------------------|------|-------|-------|
+| f64  | 650.9               | 2.1  | 648.1 | 653.4 |
+| f32  | 628.4               | 12.3 | 618.9 | 649.0 |
 
 ### メモ
 
