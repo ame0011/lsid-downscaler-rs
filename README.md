@@ -17,6 +17,19 @@ lsid-downscaler-rs --scale 4 <INPUT> <OUTPUT>
 
 `--k` の既定値は `--scale` の切り上げ (`ceil(scale)`) です。例: `--scale 4` → `k=4`、`--scale 2.5` → `k=3`。
 
+パイプからの入出力:
+
+```bash
+lsid-downscaler-rs input.jpg - > out.png                        # パイプに出力
+cat input.jpg | lsid-downscaler-rs - out.png                    # パイプから入力
+lsid-downscaler-rs --format webp - - < input.jpg > out.webp     # 両方パイプ、WebP出力
+```
+
+`--format` で出力形式を選べます(既定は PNG)。
+
+> [!WARNING]
+> Windows では PowerShell の cmdlet(例: `cat`)を挟んだパイプや Windows PowerShell 5.1 経由でバイナリデータが壊れる可能性があります。PowerShell 7 以降のリダイレクト (`>`) と cmd.exe では正常に動作します。
+
 リポジトリから `cargo run` で実行する:
 
 ```bash
