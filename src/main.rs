@@ -25,19 +25,19 @@ struct Cli {
     output: PathBuf,
 
     /// Downscaling factor; must be a finite number greater than 1.
-    #[arg(long, default_value_t = 4.0)]
+    #[arg(short, long, default_value_t = 4.0)]
     scale: f64,
 
     /// Co-occurrence weight strength. Larger values make the normalised
     /// co-occurrence dominate the weight; near 0 approaches a box average.
     /// Negative values invert the weighting (rare colours are emphasised
     /// instead of common ones), so at least 1 is recommended.
-    #[arg(long, default_value_t = 5.0)]
+    #[arg(short, long, default_value_t = 5.0)]
     alpha: f64,
 
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
     /// `K >= scale`; when omitted, `K` defaults to `ceil(scale)`.
-    #[arg(long)]
+    #[arg(short, long)]
     k: Option<usize>,
 
     /// Floating-point precision of the pipeline. `f64` matches the reference
