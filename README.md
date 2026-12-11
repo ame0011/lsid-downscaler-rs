@@ -47,6 +47,7 @@ cargo run -- --scale 4 <INPUT> <OUTPUT>
 
 ```bash
 lsid-downscaler <INPUT> <OUTPUT> --precision f32
+lsid-downscaler <INPUT> <OUTPUT> -p f32
 ```
 
 単精度モードでは使用メモリがほぼ半減しフィルタも少しだけ高速になりますが、丸め誤差により出力ピクセルが稀に ±1 変化することがあります(テスト画像では差分ピクセル0.006%程度)。
