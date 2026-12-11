@@ -66,18 +66,17 @@ lsid-downscaler-rs <INPUT> <OUTPUT> --precision f32
 - Fat LTO + `codegen-units = 1` はパイプライン内計測(`--timings`、native ターゲット)で
   -5.3%(主因は co-occurrence 段)。wall 実測では効果 0-2.7% と大きく分散。Thin LTO のみは
   -0.9% と有意差なしのため不採用
-- ビルドターゲットに `x86-64-v3`(AVX2/FMA)を併用すると汎用ターゲット比でさらに
+- ~~ビルドターゲットに `x86-64-v3`(AVX2/FMA)を併用すると汎用ターゲット比でさらに
   -2.3-2.9%(両計測セッションで有意)。`target-cpu=native` との差はノイズ以内
   (AVX-512 の追加効果は本 workload でなし)。素の既定ビルド(汎用・LTOなし)比の
-  総効果は約 2-5%
-- 全ターゲット×LTO 構成で出力画像がビット一致(SHA-256 検証) → f64 モードの参照
+  総効果は約 2-5%~~
+  - 全ターゲット×LTO 構成で出力画像がビット一致(SHA-256 検証) → f64 モードの参照
   実装一致に影響なし
-- 代償: release ビルド時間が増加する(sccache 有効時 25s → 58s、コールドキャッシュで約
+  - 代償: release ビルド時間が増加する(sccache 有効時 25s → 58s、コールドキャッシュで約
   1.5x)
-- Cargo は依存クレート manifest の `[profile.release]` を無視するため、ライブラリ
+  - Cargo は依存クレート manifest の `[profile.release]` を無視するため、ライブラリ
   利用者のビルドは遅くならない(当リポジトリがルートのビルドのみ影響)
-- `x86-64-v3` ターゲットのバイナリは Intel Haswell(2013)/AMD Zen(2017)以上が必要で、
-  古い CPU では不正命令クラッシュする。配布ターゲット(v1 vs v3)は検討中
+  - [quantizeファストパス導入の最適化](https://github.com/ame0011/lsid-downscaler-rs/commit/7090d4dc6c7e2a32f8ca2c035fb11e1065f7504c8f7ae0ce6431927e3de49a7b)により汎用ターゲットが最速に
 
 ## 🛠️開発
 
