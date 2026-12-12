@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
 use image::ImageFormat;
-use lsid_downscaler::{Error, Options, Result, downscale, io};
+use lsid_downscaler::{Error, Options, Result, downscale, geometry, io};
 use num_traits::Float;
 
 #[derive(Parser)]
@@ -106,6 +106,13 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<()> {
+    // Validate the numeric options before touching the input: a bad flag
+    // value should fail immediately instead of after decoding a possibly
+    // large image. `downscale` re-checks both for library callers.
+    geometry::check_scale(cli.scale)?;
+    if !cli.alpha.is_finite() {
+        return Err(Error::InvalidAlpha(cli.alpha));
+    }
     let to_stdout = cli.output.as_path() == Path::new("-");
     // A file output takes its format from its extension; `--format` only
     // applies to the standard-output pipe.

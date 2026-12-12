@@ -146,6 +146,30 @@ fn alpha_must_be_finite() {
 }
 
 #[test]
+fn numeric_options_are_validated_before_decoding() {
+    let dir = TempDir::new().unwrap();
+    let output = dir.path().join("out.png");
+    // Undecodable stdin plus a bad numeric option: the option error must win
+    // over the decode error, proving validation happens before the input is
+    // read and decoded.
+    for (arg, expected) in [
+        ("--scale=NaN", "scale must be a finite number"),
+        ("--alpha=NaN", "alpha must be a finite number"),
+    ] {
+        cmd()
+            .arg("-")
+            .arg(&output)
+            .arg(arg)
+            .write_stdin(b"not an image".as_slice())
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains(expected));
+        // The rejected run must not leave a file behind.
+        assert!(!output.exists());
+    }
+}
+
+#[test]
 fn missing_input_file_is_reported() {
     let dir = TempDir::new().unwrap();
     let output = dir.path().join("out.png");
