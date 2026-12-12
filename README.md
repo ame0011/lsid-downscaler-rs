@@ -124,4 +124,4 @@ arXiv:2510.24334, 2025.
 
 ## License
 
-[MIT license](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
+Licensed under either the [MIT license](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.

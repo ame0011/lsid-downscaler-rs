@@ -127,4 +127,4 @@ arXiv:2510.24334, 2025.
 
 ## ライセンス
 
-[MIT license](LICENSE-MIT)または[Apache-2.0](LICENSE-APACHE)。
+[MITライセンス](LICENSE-MIT)または[Apache License, Version 2.0](LICENSE-APACHE)のいずれかのライセンスに基づいて使用できます。
