@@ -127,6 +127,25 @@ fn scale_must_be_greater_than_one() {
 }
 
 #[test]
+fn alpha_must_be_finite() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    for alpha in ["NaN", "inf", "-inf"] {
+        // `--alpha=<value>`: a bare `-inf` would be parsed as short flags.
+        cmd()
+            .arg(&input)
+            .arg(&output)
+            .arg(format!("--alpha={alpha}"))
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains("alpha must be a finite number"));
+        // The rejected run must not leave a file behind.
+        assert!(!output.exists());
+    }
+}
+
+#[test]
 fn missing_input_file_is_reported() {
     let dir = TempDir::new().unwrap();
     let output = dir.path().join("out.png");

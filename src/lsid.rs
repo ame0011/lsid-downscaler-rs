@@ -20,7 +20,7 @@ use num_traits::Float;
 
 use crate::color::quantize_planes;
 use crate::data::{LinearImage, Options, Timings};
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 /// Run the LSID pipeline on a linear-light image.
 ///
@@ -33,6 +33,12 @@ pub fn downscale<T: Float + Send + Sync>(
     options: &Options,
 ) -> Result<(LinearImage<T>, Timings)> {
     let geom = crate::geometry::Geometry::new(image.width, image.height, options.scale)?;
+    // Non-finite alpha would make every weight NaN or infinite (a silent
+    // black output), so it is rejected here, after the scale check to keep
+    // the scale error's precedence.
+    if !options.alpha.is_finite() {
+        return Err(Error::InvalidAlpha(options.alpha));
+    }
 
     let t0 = Instant::now();
     let guide = crate::guide::generate(image, &geom);
@@ -70,7 +76,40 @@ pub fn downscale<T: Float + Send + Sync>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::Error;
     use crate::io;
+
+    /// Non-finite alpha would turn every weight into NaN or infinity (a
+    /// silent black output); `downscale` must reject it instead.
+    #[test]
+    fn rejects_non_finite_alpha() {
+        let image = LinearImage {
+            width: 8,
+            height: 8,
+            planes: vec![vec![100.0; 64]; 3],
+        };
+        for alpha in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let options = Options {
+                scale: 2.0,
+                alpha,
+                k: 2,
+            };
+            match downscale(&image, &options) {
+                Err(Error::InvalidAlpha(a)) => assert!(
+                    (a.is_nan() && alpha.is_nan()) || a == alpha,
+                    "InvalidAlpha payload {a} does not echo alpha {alpha}"
+                ),
+                other => panic!("alpha {alpha} must be rejected, got {other:?}"),
+            }
+        }
+        // A finite alpha (including negatives) is accepted.
+        let options = Options {
+            scale: 2.0,
+            alpha: -5.0,
+            k: 2,
+        };
+        assert!(downscale(&image, &options).is_ok());
+    }
 
     /// Measurement (not a pass/fail assertion): compares the f32 and f64
     /// pipelines on a real image and reports how far apart they drift.

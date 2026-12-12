@@ -33,12 +33,12 @@ pub struct Options {
     /// Downscaling factor; must be finite and greater than 1. Fractional
     /// values are accepted (e.g. `4` or `8.75`).
     pub scale: f64,
-    /// Co-occurrence weight strength. Larger values make the normalised
-    /// co-occurrence value dominate the weight; near 0 the weighting becomes
-    /// uniform (a box average). Negative values invert the weighting: the
-    /// weight is `exp(alpha * Cnorm)`, so a negative `alpha` gives rare
-    /// colours the highest weights instead of common ones. At least 1 is
-    /// recommended.
+    /// Co-occurrence weight strength; must be finite. Larger values make the
+    /// normalised co-occurrence value dominate the weight; near 0 the
+    /// weighting becomes uniform (a box average). Negative values invert the
+    /// weighting: the weight is `exp(alpha * Cnorm)`, so a negative `alpha`
+    /// gives rare colours the highest weights instead of common ones. At
+    /// least 1 is recommended.
     pub alpha: f64,
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
     /// `K >= scale`; the reference default is 3. The CLI defaults to

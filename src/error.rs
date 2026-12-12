@@ -9,6 +9,10 @@ pub enum Error {
     #[error("scale must be a finite number greater than 1, got {0}")]
     InvalidScale(f64),
 
+    /// `--alpha` was not a finite number.
+    #[error("alpha must be a finite number, got {0}")]
+    InvalidAlpha(f64),
+
     /// The image is too small for the requested window size.
     #[error("image ({width}x{height}) is too small for scale {scale}x ({window}x{window} window)")]
     ImageTooSmall {
