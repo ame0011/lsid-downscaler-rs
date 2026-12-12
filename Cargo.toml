@@ -8,6 +8,11 @@ keywords = ["graphics", "image"]
 categories = ["science", "multimedia::images"]
 description = "High-quality image downscaling using co-occurrence-guided kernel filtering (LSID)"
 repository = "https://github.com/ame0011/lsid-downscaler-rs"
+# testdata: only used by the #[ignore]d measurement test (available from a
+# git checkout); probe.pdb: a stray debug-symbol build artifact that cargo
+# would otherwise package despite being gitignored; AGENTS.md: repo-internal
+# docs.
+exclude = ["testdata", "probe.pdb", "AGENTS.md"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }

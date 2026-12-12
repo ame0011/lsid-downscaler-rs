@@ -116,6 +116,9 @@ mod tests {
     /// Ignored by default because it decodes a 1 MP test image; run with:
     ///
     /// cargo test --release -- --ignored --nocapture
+    ///
+    /// The image lives in `testdata/`, which `cargo package` excludes (see
+    /// `exclude` in Cargo.toml), so this only runs from a git checkout.
     #[test]
     #[ignore]
     fn measure_f32_vs_f64_on_real_image() {
