@@ -104,7 +104,7 @@ lsid-downscaler <INPUT> <OUTPUT> -p f32
   1.5x)
   - Cargo は依存クレート manifest の `[profile.release]` を無視するため、ライブラリ
   利用者のビルドは遅くならない(当リポジトリがルートのビルドのみ影響)
-  - [quantizeファストパス導入の最適化](https://github.com/ame0011/lsid-downscaler-rs/commit/7090d4dc6c7e2a32f8ca2c035fb11e1065f7504c8f7ae0ce6431927e3de49a7b)により汎用ターゲットが最速に
+  - [quantizeファストパス導入の最適化](https://github.com/ame0011/lsid-downscaler-rs/commit/7090d4d)により汎用ターゲットが最速に
 
 ## 🛠️開発
 

@@ -101,7 +101,7 @@ The measurement variance is on the order of ±20 ms, so differences smaller than
   - Trade-off: release build time increases (25s → 58s with sccache, ~1.5x with a cold cache)
   - Cargo ignores `[profile.release]` in dependency crate manifests, so library users' builds do
     not slow down (only this repository's root build is affected)
-  - The generic target became the fastest thanks to the [quantize fast-path optimization](https://github.com/ame0011/lsid-downscaler-rs/commit/7090d4dc6c7e2a32f8ca2c035fb11e1065f7504c8f7ae0ce6431927e3de49a7b)
+  - The generic target became the fastest thanks to the [quantize fast-path optimization](https://github.com/ame0011/lsid-downscaler-rs/commit/7090d4d)
 
 ## 🛠️Development
 
