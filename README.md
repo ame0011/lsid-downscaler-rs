@@ -1,9 +1,9 @@
 # lsid-downscaler-rs
 
-**English** | [日本語](README.ja.md)
-
 [![CI](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml)
 [![Release](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml)
+
+**English** | [日本語](README.ja.md)
 
 A fast Rust implementation of LSID, a high-quality image downscaler. It emphasizes efficiency and practicality.
 
