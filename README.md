@@ -7,7 +7,7 @@
 
 A fast Rust implementation of LSID, a high-quality image downscaler. It emphasizes efficiency and practicality.
 
-## 🔰Usage
+## 🔰 Usage
 
 ### Command line
 
@@ -50,7 +50,7 @@ lsid-downscaler --scale 4 input.png - | cjxl --effort=8 --distance=2.0 - output.
 magick input.jxl png:- | lsid-downscaler --scale 4 - - | magick - output.jxl
 ```
 
-### ⚖Precision selection
+### ⚖ Precision selection
 
 By default it runs in double precision (`f64`), matching the [reference implementation](https://github.com/ame0011/lsid-downscaler). For speed and memory efficiency you can switch to single precision (`f32`):
 
@@ -61,7 +61,7 @@ lsid-downscaler <INPUT> <OUTPUT> -p f32
 
 In single-precision mode, memory usage is roughly halved and the filter is slightly faster, but rounding errors may cause output pixels to differ by ±1 occasionally (about 0.006% of pixels differ on the test image).
 
-## ⏱️Benchmarks
+## ⏱️ Benchmarks
 
 Test machine specifications:
 
@@ -103,7 +103,7 @@ The measurement variance is on the order of ±20 ms, so differences smaller than
     not slow down (only this repository's root build is affected)
   - The generic target became the fastest thanks to the [quantize fast-path optimization](https://github.com/ame0011/lsid-downscaler-rs/commit/7090d4d)
 
-## 🛠️Development
+## 🛠️ Development
 
 ### Commit hooks
 
