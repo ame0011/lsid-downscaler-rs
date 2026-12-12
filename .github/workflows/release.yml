@@ -9,8 +9,40 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # タグ push 時は、タグ名と Cargo.toml のバージョンが一致するかを検証し、
+  # そのコミットでテストが通ることを確認してからビルドへ進める。不一致や
+  # テスト失敗ではビルド/リリースを止める(安全側)。workflow_dispatch では
+  # 条件付きステップをすべてスキップし、ジョブは成功として扱いビルドのみ行う。
+  verify:
+    name: Verify tag version and run tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check tag version matches Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          cargo_version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' Cargo.toml | head -n1)"
+          if [ -z "$cargo_version" ]; then
+            echo "::error::Could not read 'version' from Cargo.toml"
+            exit 1
+          fi
+          if [ "$tag_version" != "$cargo_version" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} implies version '${tag_version}', but Cargo.toml declares '${cargo_version}'"
+            exit 1
+          fi
+          echo "Tag version ${tag_version} matches Cargo.toml."
+      - uses: dtolnay/rust-toolchain@stable
+        if: github.ref_type == 'tag'
+      - uses: Swatinem/rust-cache@v2
+        if: github.ref_type == 'tag'
+      - name: Run tests
+        if: github.ref_type == 'tag'
+        run: cargo test --locked
+
   build:
     name: Build (${{ matrix.target }})
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
