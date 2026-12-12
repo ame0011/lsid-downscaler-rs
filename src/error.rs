@@ -13,6 +13,18 @@ pub enum Error {
     #[error("alpha must be a finite number, got {0}")]
     InvalidAlpha(f64),
 
+    /// The requested output size is not a valid downscale target: both
+    /// dimensions must be at least 1 and strictly smaller than the input's.
+    #[error(
+        "target size {target_width}x{target_height} must be at least 1x1 and smaller than the input ({width}x{height})"
+    )]
+    InvalidTargetSize {
+        width: u32,
+        height: u32,
+        target_width: u32,
+        target_height: u32,
+    },
+
     /// The image is too small for the requested window size.
     #[error("image ({width}x{height}) is too small for scale {scale}x ({window}x{window} window)")]
     ImageTooSmall {

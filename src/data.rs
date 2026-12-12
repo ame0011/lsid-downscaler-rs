@@ -27,12 +27,24 @@ impl<T: Float> LinearImage<T> {
     }
 }
 
+/// What to downscale an image to.
+#[derive(Debug, Clone)]
+pub enum Target {
+    /// A uniform downscaling factor; must be finite and greater than 1.
+    /// Fractional values are accepted (e.g. `4` or `8.75`).
+    Scale(f64),
+    /// An exact output size. The per-axis factors are derived from the input
+    /// size, so a target whose aspect ratio differs from the input's scales
+    /// each axis by its own factor (stretching the image). Both dimensions
+    /// must be at least 1 and strictly smaller than the input's.
+    Size { width: usize, height: usize },
+}
+
 /// Downscaling parameters.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// Downscaling factor; must be finite and greater than 1. Fractional
-    /// values are accepted (e.g. `4` or `8.75`).
-    pub scale: f64,
+    /// What to downscale to: a uniform factor or exact output dimensions.
+    pub target: Target,
     /// Co-occurrence weight strength; must be finite. Larger values make the
     /// normalised co-occurrence value dominate the weight; near 0 the
     /// weighting becomes uniform (a box average). Negative values invert the
@@ -41,19 +53,22 @@ pub struct Options {
     /// least 1 is recommended.
     pub alpha: f64,
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
-    /// `K >= scale`; the reference default is 3. The CLI defaults to
-    /// `ceil(scale)` when `--k` is omitted.
-    pub k: usize,
+    /// `K >= scale`; the reference default is 3. When `None`, `downscale`
+    /// defaults `K` to the geometry's window size (`ceil(scale)` for uniform
+    /// scaling, the maximum of the per-axis ceilings otherwise), which is also
+    /// what the CLI uses when `--k` is omitted.
+    pub k: Option<usize>,
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
-            scale: 4.0,
+            target: Target::Scale(4.0),
             alpha: 5.0,
-            // `K >= scale` per the paper's recommendation for the default
-            // scale of 4 (the CLI adapts the default to `ceil(scale)`).
-            k: 4,
+            // `K` defaults to the window size inside `downscale`, which is
+            // `ceil(4.0) = 4` for the default scale — the value the CLI used
+            // before `K` became derivable.
+            k: None,
         }
     }
 }

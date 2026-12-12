@@ -15,6 +15,6 @@ pub mod guide;
 pub mod io;
 pub mod lsid;
 
-pub use data::{LinearImage, Options, Timings};
+pub use data::{LinearImage, Options, Target, Timings};
 pub use error::{Error, Result};
 pub use lsid::downscale;

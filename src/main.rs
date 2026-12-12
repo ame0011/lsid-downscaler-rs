@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
 use image::ImageFormat;
-use lsid_downscaler::{Error, Options, Result, downscale, geometry, io};
+use lsid_downscaler::{Error, Options, Result, Target, downscale, geometry, io};
 use num_traits::Float;
 
 #[derive(Parser)]
@@ -139,11 +139,12 @@ fn run(cli: &Cli) -> Result<()> {
         eprintln!("warning: the output file already exists; it will be overwritten");
     }
     let options = Options {
-        scale: cli.scale,
+        target: Target::Scale(cli.scale),
         alpha: cli.alpha,
-        // Default K follows the paper's recommendation `K >= scale`; an
-        // explicit `--k` is used as given.
-        k: cli.k.unwrap_or(cli.scale.ceil() as usize),
+        // Default K follows the paper's recommendation `K >= scale`: when
+        // omitted, `downscale` uses the window size (the ceiling of the
+        // scale). An explicit `--k` is used as given.
+        k: cli.k,
     };
     // The precision selects which monomorphisation of the pipeline runs;
     // there is no runtime dispatch inside the pipeline itself.

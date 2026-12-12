@@ -19,7 +19,7 @@ use std::time::Instant;
 use num_traits::Float;
 
 use crate::color::quantize_planes;
-use crate::data::{LinearImage, Options, Timings};
+use crate::data::{LinearImage, Options, Target, Timings};
 use crate::error::{Error, Result};
 
 /// Run the LSID pipeline on a linear-light image.
@@ -32,10 +32,15 @@ pub fn downscale<T: Float + Send + Sync>(
     image: &LinearImage<T>,
     options: &Options,
 ) -> Result<(LinearImage<T>, Timings)> {
-    let geom = crate::geometry::Geometry::new(image.width, image.height, options.scale)?;
+    let geom = match options.target {
+        Target::Scale(scale) => crate::geometry::Geometry::new(image.width, image.height, scale)?,
+        Target::Size { width, height } => {
+            crate::geometry::Geometry::new_for_size(image.width, image.height, width, height)?
+        }
+    };
     // Non-finite alpha would make every weight NaN or infinite (a silent
-    // black output), so it is rejected here, after the scale check to keep
-    // the scale error's precedence.
+    // black output), so it is rejected here, after the target check to keep
+    // the target error's precedence.
     if !options.alpha.is_finite() {
         return Err(Error::InvalidAlpha(options.alpha));
     }
@@ -46,13 +51,11 @@ pub fn downscale<T: Float + Send + Sync>(
 
     let t1 = Instant::now();
     let quantized = quantize_planes(image);
-    let weights = crate::cooccurrence::learn(
-        &quantized,
-        image.width,
-        image.height,
-        options.k,
-        options.alpha,
-    );
+    // The paper recommends `K >= scale`; the window (the ceiling of the
+    // factor) is the natural default that satisfies it for any target.
+    let k = options.k.unwrap_or(geom.window);
+    let weights =
+        crate::cooccurrence::learn(&quantized, image.width, image.height, k, options.alpha);
     let t_cooc = t1.elapsed();
 
     let t2 = Instant::now();
@@ -90,9 +93,9 @@ mod tests {
         };
         for alpha in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             let options = Options {
-                scale: 2.0,
+                target: Target::Scale(2.0),
                 alpha,
-                k: 2,
+                k: Some(2),
             };
             match downscale(&image, &options) {
                 Err(Error::InvalidAlpha(a)) => assert!(
@@ -104,11 +107,145 @@ mod tests {
         }
         // A finite alpha (including negatives) is accepted.
         let options = Options {
-            scale: 2.0,
+            target: Target::Scale(2.0),
             alpha: -5.0,
-            k: 2,
+            k: Some(2),
         };
         assert!(downscale(&image, &options).is_ok());
+    }
+
+    /// A flat image; any downscale of it stays flat, so output comparisons
+    /// only need dimensions and plane equality.
+    fn flat_image(width: usize, height: usize) -> LinearImage<f64> {
+        LinearImage {
+            width,
+            height,
+            planes: vec![vec![100.0; width * height]; 3],
+        }
+    }
+
+    /// `Target::Size` must produce exactly the requested dimensions, even
+    /// when the aspect ratio differs from the input's (each axis then scales
+    /// by its own factor).
+    #[test]
+    fn size_target_produces_exact_dimensions() {
+        let image = flat_image(16, 8);
+        for (tw, th) in [(4, 2), (5, 2), (3, 7), (2, 2)] {
+            let options = Options {
+                target: Target::Size {
+                    width: tw,
+                    height: th,
+                },
+                alpha: 5.0,
+                k: None,
+            };
+            let (out, _) = downscale(&image, &options).unwrap();
+            assert_eq!(
+                (out.width, out.height),
+                (tw, th),
+                "target {tw}x{th} must be hit exactly"
+            );
+        }
+    }
+
+    /// A size target that does not downscale (equal or larger in either axis,
+    /// or zero) must be rejected.
+    #[test]
+    fn size_target_rejects_non_downscale() {
+        let image = flat_image(8, 8);
+        for (tw, th) in [(8, 8), (16, 4), (4, 16), (0, 4), (4, 0)] {
+            let options = Options {
+                target: Target::Size {
+                    width: tw,
+                    height: th,
+                },
+                alpha: 5.0,
+                k: None,
+            };
+            assert!(
+                matches!(
+                    downscale(&image, &options),
+                    Err(Error::InvalidTargetSize { .. })
+                ),
+                "target {tw}x{th} must be rejected"
+            );
+        }
+    }
+
+    /// `k: None` must default to the geometry's window size: the output has
+    /// to equal an explicit `k = window` run, for uniform and anisotropic
+    /// targets alike.
+    #[test]
+    fn k_none_defaults_to_window_size() {
+        let image = flat_image(16, 8);
+        // Uniform scale 4 -> window ceil(4) = 4.
+        let uniform_none = Options {
+            target: Target::Scale(4.0),
+            alpha: 5.0,
+            k: None,
+        };
+        let uniform_some = Options {
+            target: Target::Scale(4.0),
+            alpha: 5.0,
+            k: Some(4),
+        };
+        let (a, _) = downscale(&image, &uniform_none).unwrap();
+        let (b, _) = downscale(&image, &uniform_some).unwrap();
+        assert_eq!(a.planes, b.planes);
+
+        // 16x8 -> 5x2: factors 3.2 and 4 -> window max(ceil 3.2, ceil 4) = 4.
+        let size_none = Options {
+            target: Target::Size {
+                width: 5,
+                height: 2,
+            },
+            alpha: 5.0,
+            k: None,
+        };
+        let size_some = Options {
+            target: Target::Size {
+                width: 5,
+                height: 2,
+            },
+            alpha: 5.0,
+            k: Some(4),
+        };
+        let (c, _) = downscale(&image, &size_none).unwrap();
+        let (d, _) = downscale(&image, &size_some).unwrap();
+        assert_eq!(c.planes, d.planes);
+    }
+
+    /// A size target with the input's aspect ratio must agree bit-for-bit
+    /// with the equivalent uniform scale.
+    #[test]
+    fn size_target_matches_equivalent_scale_bit_for_bit() {
+        // Deterministic variation so the filter weights actually bite.
+        let mut plane = Vec::with_capacity(16 * 16);
+        for i in 0..16 * 16 {
+            plane.push((i as f64 * 7.0) % 256.0);
+        }
+        let image = LinearImage {
+            width: 16,
+            height: 16,
+            planes: vec![plane.clone(), plane.clone(), plane],
+        };
+        let by_scale = Options {
+            target: Target::Scale(4.0),
+            alpha: 5.0,
+            k: None,
+        };
+        let by_size = Options {
+            target: Target::Size {
+                width: 4,
+                height: 4,
+            },
+            alpha: 5.0,
+            k: None,
+        };
+        let (a, _) = downscale(&image, &by_scale).unwrap();
+        let (b, _) = downscale(&image, &by_size).unwrap();
+        assert_eq!((a.width, a.height), (b.width, b.height));
+        assert_eq!(a.planes, b.planes);
     }
 
     /// Measurement (not a pass/fail assertion): compares the f32 and f64

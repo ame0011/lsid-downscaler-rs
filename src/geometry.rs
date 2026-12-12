@@ -7,6 +7,11 @@
 //! input, and border windows are clamped rather than dropped. For an integer
 //! scale the anchors are exactly `p * scale`, so behaviour is identical to an
 //! `n x n` block partition.
+//!
+//! Scaling may also be anisotropic (a separate factor per axis, as when
+//! targeting an exact output size whose aspect ratio differs from the input's):
+//! each axis anchors with its own factor and the window is the maximum of the
+//! two ceilings. A uniform scale is the `scale_x == scale_y` special case.
 
 use crate::error::{Error, Result};
 
@@ -21,12 +26,13 @@ pub fn check_scale(scale: f64) -> Result<()> {
 /// The downscaling grid for one image.
 #[derive(Debug, Clone)]
 pub struct Geometry {
-    /// Neighborhood size `n = ceil(scale)`; each output pixel averages an
-    /// `n x n` window of input pixels.
+    /// Neighborhood size `n = max(ceil(scale_x), ceil(scale_y))`; each output
+    /// pixel averages an `n x n` window of input pixels. For a uniform scale
+    /// this is `ceil(scale)`.
     pub window: usize,
-    /// Output width `W2 = round(W / scale)`.
+    /// Output width `W2 = round(W / scale_x)`.
     pub out_width: usize,
-    /// Output height `H2 = round(H / scale)`.
+    /// Output height `H2 = round(H / scale_y)`.
     pub out_height: usize,
     /// For each output column, the first input column of its `n x n` window.
     pub col_starts: Vec<usize>,
@@ -35,35 +41,80 @@ pub struct Geometry {
 }
 
 impl Geometry {
-    /// Builds the geometry for a `width x height` image at `scale`.
+    /// Builds the geometry for a `width x height` image at a uniform `scale`.
     pub fn new(width: usize, height: usize, scale: f64) -> Result<Self> {
-        check_scale(scale)?;
+        Self::from_scales(width, height, scale, scale)
+    }
+
+    /// Builds the geometry for a `width x height` image downscaled to exactly
+    /// `target_width x target_height`.
+    ///
+    /// The per-axis factors are derived from the dimensions
+    /// (`scale_x = width / target_width`, `scale_y = height / target_height`),
+    /// so a target whose aspect ratio differs from the input's scales each axis
+    /// by its own factor. Both target dimensions must be at least 1 and
+    /// strictly smaller than the input's: this is a downscaler, so upscaling
+    /// (or a pass-through axis) is rejected.
+    pub fn new_for_size(
+        width: usize,
+        height: usize,
+        target_width: usize,
+        target_height: usize,
+    ) -> Result<Self> {
+        if target_width < 1 || target_height < 1 || target_width >= width || target_height >= height
+        {
+            return Err(Error::InvalidTargetSize {
+                width: width as u32,
+                height: height as u32,
+                target_width: target_width as u32,
+                target_height: target_height as u32,
+            });
+        }
+        let geom = Self::from_scales(
+            width,
+            height,
+            width as f64 / target_width as f64,
+            height as f64 / target_height as f64,
+        )?;
+        // `round(target / (size / target))` is exactly `target` up to float
+        // rounding, so the derived output dimensions already match; assert it
+        // in debug builds so a future change cannot silently miss the target.
+        debug_assert_eq!(geom.out_width, target_width);
+        debug_assert_eq!(geom.out_height, target_height);
+        Ok(geom)
+    }
+
+    /// Builds the geometry from per-axis downscaling factors.
+    fn from_scales(width: usize, height: usize, scale_x: f64, scale_y: f64) -> Result<Self> {
+        check_scale(scale_x)?;
+        check_scale(scale_y)?;
 
         // The paper picks the ceiling of a non-integer factor as the
-        // neighborhood size; for an integer scale n == scale.
-        let window = scale.ceil() as usize;
+        // neighborhood size; for an integer scale n == scale. With two
+        // factors the window must cover the larger one.
+        let window = scale_x.ceil().max(scale_y.ceil()) as usize;
         if window > height || window > width {
             return Err(Error::ImageTooSmall {
                 width: width as u32,
                 height: height as u32,
-                scale,
+                scale: scale_x.max(scale_y),
                 window: window as u32,
             });
         }
 
-        // Output size is round(H / scale) x round(W / scale) (half-up).
-        let out_height = round_half_up(height as f64 / scale);
-        let out_width = round_half_up(width as f64 / scale);
+        // Output size is round(H / scale_y) x round(W / scale_x) (half-up).
+        let out_height = round_half_up(height as f64 / scale_y);
+        let out_width = round_half_up(width as f64 / scale_x);
         if out_height < 1 || out_width < 1 {
             return Err(Error::NoOutputPixels {
                 width: width as u32,
                 height: height as u32,
-                scale,
+                scale: scale_x.max(scale_y),
             });
         }
 
-        let col_starts = block_starts(out_width, width, scale, window);
-        let row_starts = block_starts(out_height, height, scale, window);
+        let col_starts = block_starts(out_width, width, scale_x, window);
+        let row_starts = block_starts(out_height, height, scale_y, window);
 
         Ok(Self {
             window,
@@ -196,5 +247,61 @@ mod tests {
         let diffs: Vec<usize> = g.col_starts.windows(2).map(|w| w[1] - w[0]).collect();
         // Anchors 0,3,5,8,10,13,15 -> diffs 3,2,3,2,3,2
         assert_eq!(diffs, vec![3, 2, 3, 2, 3, 2]);
+    }
+
+    #[test]
+    fn anisotropic_scales_use_max_window_and_per_axis_anchors() {
+        // 12x8 at scale_x 3, scale_y 2: window = max(3, 2) = 3, output 4x4.
+        // Columns anchor at round(p*3) = 0,3,6,9 (9 = 12-3, exact); rows at
+        // round(p*2) = 0,2,4,6, with 6 clamped to 8-3 = 5.
+        let g = Geometry::from_scales(12, 8, 3.0, 2.0).unwrap();
+        assert_eq!(g.window, 3);
+        assert_eq!((g.out_width, g.out_height), (4, 4));
+        assert_eq!(g.col_starts, vec![0, 3, 6, 9]);
+        assert_eq!(g.row_starts, vec![0, 2, 4, 5]);
+    }
+
+    #[test]
+    fn uniform_scales_are_the_anisotropic_special_case() {
+        // from_scales(s, s) must reproduce `new` exactly.
+        let a = Geometry::new(18, 7, 2.5).unwrap();
+        let b = Geometry::from_scales(18, 7, 2.5, 2.5).unwrap();
+        assert_eq!(a.window, b.window);
+        assert_eq!(a.out_width, b.out_width);
+        assert_eq!(a.out_height, b.out_height);
+        assert_eq!(a.col_starts, b.col_starts);
+        assert_eq!(a.row_starts, b.row_starts);
+    }
+
+    #[test]
+    fn new_for_size_hits_exact_dimensions() {
+        // 1000x1000 -> 333x333: the factor 1000/333 is not exactly
+        // representable, but round(1000 / (1000/333)) is exactly 333.
+        let g = Geometry::new_for_size(1000, 1000, 333, 333).unwrap();
+        assert_eq!((g.out_width, g.out_height), (333, 333));
+        // Anisotropic target: 16x8 -> 5x2, factors 3.2 and 4, window 4.
+        let g = Geometry::new_for_size(16, 8, 5, 2).unwrap();
+        assert_eq!((g.out_width, g.out_height), (5, 2));
+        assert_eq!(g.window, 4);
+    }
+
+    #[test]
+    fn new_for_size_rejects_non_downscale() {
+        // Equal, larger, or zero in either axis: not a downscale target.
+        for (tw, th) in [(8, 8), (16, 4), (4, 16), (9, 4), (4, 9), (0, 4), (4, 0)] {
+            let err = Geometry::new_for_size(8, 8, tw, th).unwrap_err();
+            assert!(
+                matches!(err, Error::InvalidTargetSize { .. }),
+                "target {tw}x{th} must be rejected, got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn new_for_size_rejects_image_too_small_for_window() {
+        // 16x8 -> 1x4: scale_x 16 needs a window of 16, which does not fit
+        // the 8-row height.
+        let err = Geometry::new_for_size(16, 8, 1, 4).unwrap_err();
+        assert!(matches!(err, Error::ImageTooSmall { .. }));
     }
 }
