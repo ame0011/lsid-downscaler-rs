@@ -18,9 +18,22 @@
 
 ```bash
 lsid-downscaler --scale 4 <INPUT> <OUTPUT>
+lsid-downscaler -s 4 <INPUT> <OUTPUT>
 ```
 
 `--k` の既定値は `--scale` の切り上げ (`ceil(scale)`) です。例: `--scale 4` → `k=4`、`--scale 2.5` → `k=3`。
+
+画素数を指定して縮小する:
+
+```bash
+lsid-downscaler --size 1920x1080 <INPUT> <OUTPUT>
+```
+
+`--size` は `--scale` と排他です。  
+どちらも指定しない場合は既定値の `--scale 4` になります。  
+
+アスペクト比が元画像と異なる場合は引き伸ばしになります(64x64 の入力に `--size 32x8` を指定すると 32x8 の出力)。  
+自動設定される `--k` の値は縦か横の倍率の最大値の切り上げになります。
 
 パイプからの入出力:
 
