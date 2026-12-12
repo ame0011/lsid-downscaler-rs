@@ -25,8 +25,16 @@ struct Cli {
     output: PathBuf,
 
     /// Downscaling factor; must be a finite number greater than 1.
-    #[arg(short, long, default_value_t = 4.0)]
-    scale: f64,
+    /// Mutually exclusive with `--size`; when neither is given it defaults to 4.
+    #[arg(short, long)]
+    scale: Option<f64>,
+
+    /// Downscale to an exact output size in pixels, e.g. `--size 1920x1080`.
+    /// Each axis is scaled by its own factor, so a differing aspect ratio
+    /// stretches the image; both dimensions must be smaller than the input's.
+    /// Mutually exclusive with `--scale`.
+    #[arg(long, value_parser = parse_size, conflicts_with = "scale")]
+    size: Option<(u32, u32)>,
 
     /// Co-occurrence weight strength; must be a finite number. Larger values
     /// make the normalised co-occurrence dominate the weight; near 0
@@ -37,7 +45,8 @@ struct Cli {
     alpha: f64,
 
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
-    /// `K >= scale`; when omitted, `K` defaults to `ceil(scale)`.
+    /// `K >= scale`; when omitted, `K` defaults to the window size (the
+    /// ceiling of the downscaling factor).
     #[arg(short, long)]
     k: Option<usize>,
 
@@ -94,6 +103,30 @@ impl OutputFormat {
     }
 }
 
+/// Downscaling factor used when neither `--scale` nor `--size` is given.
+const DEFAULT_SCALE: f64 = 4.0;
+
+/// Parses a `WIDTHxHEIGHT` value for `--size` (e.g. `1920x1080`); the
+/// separator may be `x` or `X`. Both dimensions must be positive integers.
+fn parse_size(s: &str) -> std::result::Result<(u32, u32), String> {
+    let mut parts = s.split(['x', 'X']);
+    let (Some(width), Some(height), None) = (parts.next(), parts.next(), parts.next()) else {
+        return Err("expected WIDTHxHEIGHT, e.g. 1920x1080".to_string());
+    };
+    let width = parse_dimension(width, "width")?;
+    let height = parse_dimension(height, "height")?;
+    Ok((width, height))
+}
+
+/// Parses one dimension of `--size`: a positive decimal integer.
+fn parse_dimension(s: &str, what: &str) -> std::result::Result<u32, String> {
+    match s.parse::<u32>() {
+        Ok(0) => Err(format!("{what} must be at least 1, got 0")),
+        Ok(n) => Ok(n),
+        Err(_) => Err(format!("invalid {what} '{s}': expected a positive integer")),
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(&cli) {
@@ -106,10 +139,23 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<()> {
-    // Validate the numeric options before touching the input: a bad flag
-    // value should fail immediately instead of after decoding a possibly
-    // large image. `downscale` re-checks both for library callers.
-    geometry::check_scale(cli.scale)?;
+    // Resolve the downscale target and validate the numeric options before
+    // touching the input: a bad flag value should fail immediately instead of
+    // after decoding a possibly large image. Comparing a target size with the
+    // input needs the decoded dimensions and happens in `downscale`, which
+    // re-checks everything for library callers.
+    let target = match cli.size {
+        Some((width, height)) => Target::Size {
+            width: width as usize,
+            height: height as usize,
+        },
+        // `--size` and `--scale` are mutually exclusive (clap enforces it),
+        // so at most one of the two is present here.
+        None => Target::Scale(cli.scale.unwrap_or(DEFAULT_SCALE)),
+    };
+    if let Target::Scale(scale) = target {
+        geometry::check_scale(scale)?;
+    }
     if !cli.alpha.is_finite() {
         return Err(Error::InvalidAlpha(cli.alpha));
     }
@@ -139,11 +185,11 @@ fn run(cli: &Cli) -> Result<()> {
         eprintln!("warning: the output file already exists; it will be overwritten");
     }
     let options = Options {
-        target: Target::Scale(cli.scale),
+        target,
         alpha: cli.alpha,
         // Default K follows the paper's recommendation `K >= scale`: when
         // omitted, `downscale` uses the window size (the ceiling of the
-        // scale). An explicit `--k` is used as given.
+        // downscaling factor). An explicit `--k` is used as given.
         k: cli.k,
     };
     // The precision selects which monomorphisation of the pipeline runs;

@@ -73,6 +73,7 @@ fn help_lists_usage() {
         .success()
         .stdout(predicate::str::contains("Usage:"))
         .stdout(predicate::str::contains("-s, --scale"))
+        .stdout(predicate::str::contains("--size"))
         .stdout(predicate::str::contains("-p, --precision"));
 }
 
@@ -124,6 +125,132 @@ fn scale_must_be_greater_than_one() {
         .stderr(predicate::str::contains(
             "scale must be a finite number greater than 1",
         ));
+}
+
+#[test]
+fn default_target_is_scale_four() {
+    // With neither --scale nor --size, the downscale factor defaults to 4.
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    cmd().arg(&input).arg(&output).assert().success();
+    // 64 / 4 = 16.
+    assert_eq!(image_size(&output), (16, 16));
+}
+
+#[test]
+fn size_option_downscales_to_exact_size() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    // 32x8 from a 64x64 input: the aspect ratio differs, so each axis scales
+    // by its own factor (2 and 8) and the output is exactly 32x8.
+    cmd()
+        .arg(&input)
+        .arg(&output)
+        .arg("--size")
+        .arg("32x8")
+        .assert()
+        .success();
+    assert_eq!(image_size(&output), (32, 8));
+}
+
+#[test]
+fn size_and_scale_together_is_a_usage_error() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    cmd()
+        .arg(&input)
+        .arg(&output)
+        .arg("--size")
+        .arg("16x16")
+        .arg("--scale")
+        .arg("4")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("cannot be used with"));
+    // The rejected run must not leave a file behind.
+    assert!(!output.exists());
+}
+
+#[test]
+fn malformed_size_values_are_usage_errors() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    for size in [
+        "abc",
+        "1920",
+        "16x",
+        "x16",
+        "0x16",
+        "16x0",
+        "-1x-1",
+        "16.5x8",
+        "16x8x4",
+        "99999999999x8",
+    ] {
+        // `--size=<value>`: a bare `-1x-1` would be parsed as short flags.
+        cmd()
+            .arg(&input)
+            .arg(&output)
+            .arg(format!("--size={size}"))
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("invalid value"));
+        // The rejected run must not leave a file behind.
+        assert!(!output.exists());
+    }
+}
+
+#[test]
+fn size_not_smaller_than_input_is_an_error() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    // 64x64 input: a target that is equal or larger in either axis is not a
+    // downscale target. (Zero dimensions never get here; `--size` rejects
+    // them as malformed values.)
+    for size in ["64x32", "32x64", "64x64", "128x32"] {
+        cmd()
+            .arg(&input)
+            .arg(&output)
+            .arg("--size")
+            .arg(size)
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains("smaller than the input"));
+        assert!(!output.exists());
+    }
+}
+
+#[test]
+fn size_matching_scale_gives_identical_output() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let by_scale = dir.path().join("by_scale.png");
+    let by_size = dir.path().join("by_size.png");
+    cmd()
+        .arg(&input)
+        .arg(&by_scale)
+        .arg("--scale")
+        .arg("4")
+        .assert()
+        .success();
+    cmd()
+        .arg(&input)
+        .arg(&by_size)
+        .arg("--size")
+        .arg("16x16")
+        .assert()
+        .success();
+    // 64 / 4 = 16 exactly, so the derived per-axis factors equal the scale
+    // factor and the outputs must be byte-identical.
+    assert_eq!(
+        fs::read(&by_scale).expect("read --scale output"),
+        fs::read(&by_size).expect("read --size output")
+    );
 }
 
 #[test]
