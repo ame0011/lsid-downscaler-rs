@@ -116,6 +116,36 @@ git config core.hooksPath .githooks
 
 From then on, `cargo fmt --check` runs on `git commit`, and the commit is rejected if any staged Rust file contains unformatted code (it is skipped for commits that contain no Rust files).
 
+### Release process
+
+This is automated by [pushing a `v*` tag](.github/workflows/release.yml).
+
+**Prerequisites**: all changes intended for the release are merged into `main`, and the `CARGO_REGISTRY_TOKEN` secret (an API token with publish permission) is configured in the repository for publishing to crates.io.
+
+1. **Quality checks** — make sure all of the following pass:
+
+   ```bash
+   cargo fmt --all -- --check
+   cargo clippy --all-targets -- -D warnings
+   cargo test --locked
+   ```
+
+2. **Bump the version** — update `version` in `Cargo.toml` to the next release (e.g. `0.1.1`). `Cargo.lock` is synced to the new version when you run `cargo check` or similar, so commit both files and push to `main`.
+
+3. **Create and push the tag** — create an annotated tag matching the `Cargo.toml` version and push it. If the tag and version do not match, the `verify` job fails and the release is aborted:
+
+   ```bash
+   git tag -a v0.1.1 -m "v0.1.1"
+   git push origin v0.1.1
+   ```
+
+4. **Verify the release** — pushing the tag starts the Release workflow. Watch it complete in the GitHub Actions tab, then confirm that both [crates.io](https://crates.io/crates/lsid-downscaler) and the GitHub Release have been updated.
+
+The workflow runs `verify` (tag matches the `Cargo.toml` version + `cargo test`) → `build` (binaries for 8 targets) → `publish` (to crates.io) + `release` (GitHub Release with the binaries attached); `publish` and `release` run in parallel.
+
+> [!IMPORTANT]
+> Publishing to crates.io is **irreversible** (you cannot re-publish or delete a version). Double-check the version number and release contents before pushing the tag. If the publish fails, nothing is reflected on crates.io (fail-safe).
+
 ## Credits
 
 Suvrojit Mitra, G B Kevin Arjun, Sanjay Ghosh,  

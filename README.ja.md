@@ -119,6 +119,36 @@ git config core.hooksPath .githooks
 
 以後 `git commit` 時に `cargo fmt --check` が実行され、ステージ済みの Rust ファイルに未整形のコードがあるとコミットが拒否されます(Rust ファイルを含まないコミットではスキップされます)。
 
+### リリース手順
+
+[`v*` タグの push](.github/workflows/release.yml) により自動化されている。
+
+**前提**: リリース対象の変更がすべて `main` にマージ済みであること。また、crates.io への publish に使う `CARGO_REGISTRY_TOKEN`(publish 権限付き API トークン)がリポジトリの secrets に設定済みであること。
+
+1. **品質チェック** — 以下がすべて通ることを確認する:
+
+   ```bash
+   cargo fmt --all -- --check
+   cargo clippy --all-targets -- -D warnings
+   cargo test --locked
+   ```
+
+2. **バージョン更新** — `Cargo.toml` の `version` を次のリリース版(例 `0.1.1`)に更新する。`Cargo.lock` は `cargo check` などを実行すると新しいバージョンに同期されるので、両ファイルをコミットして `main` へ push する。
+
+3. **タグの作成と push** — `Cargo.toml` のバージョンと一致する注釈付きタグを打って push する。タグとバージョンが一致しない場合は `verify` ジョブが失敗し、リリースは中断される:
+
+   ```bash
+   git tag -a v0.1.1 -m "v0.1.1"
+   git push origin v0.1.1
+   ```
+
+4. **リリース確認** — タグの push により Release ワークフローが起動する。GitHub の Actions タブで完了を見届け、[crates.io](https://crates.io/crates/lsid-downscaler) と GitHub Release の両方が更新されたことを確認する。
+
+ワークフローは `verify`(タグと `Cargo.toml` のバージョン一致 + `cargo test`)→ `build`(8 ターゲットのバイナリビルド)→ `publish`(crates.io へ publish)+ `release`(GitHub Release にバイナリを添付)の順で進行し、`publish` と `release` は並列に実行される。
+
+> [!IMPORTANT]
+> crates.io への publish は**不可逆**です(同じバージョンの再 publish・削除はできない)。タグを push する前に、バージョン番号とリリース内容をよく確認してください。publish が失敗した場合、crates.io には何も反映されません(安全側)。
+
 ## クレジット
 
 Suvrojit Mitra, G B Kevin Arjun, Sanjay Ghosh,  
