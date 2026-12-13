@@ -31,3 +31,9 @@ tempfile = "3.27.0"
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+# The profile that 'dist' will build with
+# (inherits everything from [profile.release], including fat LTO and
+# codegen-units = 1; don't override lto here)
+[profile.dist]
+inherits = "release"
