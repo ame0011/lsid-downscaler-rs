@@ -21,6 +21,10 @@ targets = [
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
 ]
+# Archive format for Unix targets (Windows keeps the .zip default).
+# .tar.zst is auto-detected by cargo-binstall (probes all supported
+# package formats, including Tzstd).
+unix-archive = ".tar.zst"
 # Steps run before `dist build` in every build job (see build-setup.yml):
 # a failing test suite stops the release, like the old hand-rolled verify
 # job did.
