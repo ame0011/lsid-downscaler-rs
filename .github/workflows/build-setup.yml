@@ -1,0 +1,7 @@
+# release.yml (cargo-dist 生成) のビルドジョブで `dist build` の実行前に
+# 注入されるステップ (`github-build-setup = "build-setup.yml"`)。
+# テスト失敗ではビルド (ひいてはリリース) を止め、以前の自前ワークフロー
+# の verify ジョブと同じ「安全側」の方針を維持する。
+# フォーマットは GitHub Actions のステップ配列 (トップレベルが YAML 配列)。
+- name: Run tests
+  run: cargo test --locked

@@ -21,6 +21,10 @@ targets = [
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
 ]
+# Steps run before `dist build` in every build job (see build-setup.yml):
+# a failing test suite stops the release, like the old hand-rolled verify
+# job did.
+github-build-setup = "build-setup.yml"
 # Publish the crate to crates.io once the GitHub Release is up
 # (see publish-crates-io.yml).
 publish-jobs = ["./publish-crates-io"]
