@@ -72,6 +72,9 @@ fn help_lists_usage() {
         .assert()
         .success()
         .stdout(predicate::str::contains("Usage:"))
+        .stdout(predicate::str::contains("Arguments:"))
+        .stdout(predicate::str::contains("Options:"))
+        .stdout(predicate::str::contains("Image quality options:"))
         .stdout(predicate::str::contains("-r, --scale"))
         .stdout(predicate::str::contains("-s, --size"))
         .stdout(predicate::str::contains("-p, --precision"));

@@ -26,7 +26,7 @@ struct Cli {
 
     /// Downscaling factor; must be a finite number greater than 1.
     /// Mutually exclusive with `--size`; when neither is given it defaults to 4.
-    #[arg(short = 'r', long)]
+    #[arg(short = 'r', long, help_heading = "Image quality options")]
     scale: Option<f64>,
 
     /// Downscale to an exact output size in pixels, e.g. `--size 1920x1080`
@@ -34,7 +34,13 @@ struct Cli {
     /// Each axis is scaled by its own factor, so a differing aspect ratio
     /// stretches the image; both dimensions must be smaller than the input's.
     /// Mutually exclusive with `--scale`.
-    #[arg(short = 's', long, value_parser = parse_size, conflicts_with = "scale")]
+    #[arg(
+        short = 's',
+        long,
+        value_parser = parse_size,
+        conflicts_with = "scale",
+        help_heading = "Image quality options"
+    )]
     size: Option<(u32, u32)>,
 
     /// Co-occurrence weight strength; must be a finite number. Larger values
@@ -42,19 +48,30 @@ struct Cli {
     /// approaches a box average. Negative values invert the weighting (rare
     /// colours are emphasised instead of common ones), so at least 1 is
     /// recommended.
-    #[arg(short, long, default_value_t = 5.0)]
+    #[arg(
+        short,
+        long,
+        default_value_t = 5.0,
+        help_heading = "Image quality options"
+    )]
     alpha: f64,
 
     /// Neighbourhood size `K` for co-occurrence learning. The paper recommends
     /// `K >= scale`; when omitted, `K` defaults to the window size (the
     /// ceiling of the downscaling factor).
-    #[arg(short, long)]
+    #[arg(short, long, help_heading = "Image quality options")]
     k: Option<usize>,
 
     /// Floating-point precision of the pipeline. `f64` matches the reference
     /// implementation; `f32` halves the memory footprint and speeds up the
     /// filter, at the cost of rare +-1 rounding differences in the output.
-    #[arg(short, long, value_enum, default_value_t = Precision::F64)]
+    #[arg(
+        short,
+        long,
+        value_enum,
+        default_value_t = Precision::F64,
+        help_heading = "Image quality options"
+    )]
     precision: Precision,
 
     /// Image format for standard-output (`-`) writes; the default is png.
