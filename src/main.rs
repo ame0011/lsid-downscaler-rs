@@ -26,14 +26,15 @@ struct Cli {
 
     /// Downscaling factor; must be a finite number greater than 1.
     /// Mutually exclusive with `--size`; when neither is given it defaults to 4.
-    #[arg(short, long)]
+    #[arg(short = 'r', long)]
     scale: Option<f64>,
 
-    /// Downscale to an exact output size in pixels, e.g. `--size 1920x1080`.
+    /// Downscale to an exact output size in pixels, e.g. `--size 1920x1080`
+    /// (or the short form `-s 1920x1080`).
     /// Each axis is scaled by its own factor, so a differing aspect ratio
     /// stretches the image; both dimensions must be smaller than the input's.
     /// Mutually exclusive with `--scale`.
-    #[arg(long, value_parser = parse_size, conflicts_with = "scale")]
+    #[arg(short = 's', long, value_parser = parse_size, conflicts_with = "scale")]
     size: Option<(u32, u32)>,
 
     /// Co-occurrence weight strength; must be a finite number. Larger values

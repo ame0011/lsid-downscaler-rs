@@ -72,8 +72,8 @@ fn help_lists_usage() {
         .assert()
         .success()
         .stdout(predicate::str::contains("Usage:"))
-        .stdout(predicate::str::contains("-s, --scale"))
-        .stdout(predicate::str::contains("--size"))
+        .stdout(predicate::str::contains("-r, --scale"))
+        .stdout(predicate::str::contains("-s, --size"))
         .stdout(predicate::str::contains("-p, --precision"));
 }
 
@@ -377,7 +377,7 @@ fn short_flags_work_like_long_flags() {
     cmd()
         .arg(&input)
         .arg(&output)
-        .arg("-s")
+        .arg("-r")
         .arg("4")
         .arg("-a")
         .arg("5")
@@ -389,6 +389,21 @@ fn short_flags_work_like_long_flags() {
         .success();
     // 64 / 4 = 16; `-k` only affects the weighting, not the output size.
     assert_eq!(image_size(&output), (16, 16));
+}
+
+#[test]
+fn short_size_flag_works_like_long_flag() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("out.png");
+    cmd()
+        .arg(&input)
+        .arg(&output)
+        .arg("-s")
+        .arg("32x8")
+        .assert()
+        .success();
+    assert_eq!(image_size(&output), (32, 8));
 }
 
 #[test]

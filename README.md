@@ -17,6 +17,7 @@ Downscale to one quarter:
 
 ```bash
 lsid-downscaler --scale 4 <INPUT> <OUTPUT>
+lsid-downscaler -r 4 <INPUT> <OUTPUT>
 ```
 
 The default for `--k` is the ceiling of `--scale` (`ceil(scale)`). Example: `--scale 4` → `k=4`, `--scale 2.5` → `k=3`.
@@ -25,6 +26,7 @@ Resize by specifying the pixel dimensions:
 
 ```bash
 lsid-downscaler --size 1920x1080 <INPUT> <OUTPUT>
+lsid-downscaler -s 1920x1080 <INPUT> <OUTPUT>
 ```
 
 `--size` cannot be used together with `--scale`.

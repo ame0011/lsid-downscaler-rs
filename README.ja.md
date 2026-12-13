@@ -18,7 +18,7 @@
 
 ```bash
 lsid-downscaler --scale 4 <INPUT> <OUTPUT>
-lsid-downscaler -s 4 <INPUT> <OUTPUT>
+lsid-downscaler -r 4 <INPUT> <OUTPUT>
 ```
 
 `--k` の既定値は `--scale` の切り上げ (`ceil(scale)`) です。例: `--scale 4` → `k=4`、`--scale 2.5` → `k=3`。
@@ -27,6 +27,7 @@ lsid-downscaler -s 4 <INPUT> <OUTPUT>
 
 ```bash
 lsid-downscaler --size 1920x1080 <INPUT> <OUTPUT>
+lsid-downscaler -s 1920x1080 <INPUT> <OUTPUT>
 ```
 
 `--size` は `--scale` と排他です。  
