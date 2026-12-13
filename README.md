@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml)
 [![Release](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml)
+![Static Badge](https://img.shields.io/badge/semver-2.0.0-blue?style=flat&labelColor=%23343b43&link=https%3A%2F%2Fsemver.org%2Fspec%2Fv2.0.0.html)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white&labelColor=%23343b43)](https://conventionalcommits.org)
 
 **English** | [日本語](README.ja.md)
 
