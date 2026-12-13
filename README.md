@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/ci.yml)
 [![Release](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml/badge.svg)](https://github.com/ame0011/lsid-downscaler-rs/actions/workflows/release.yml)
-[![Semantic Versioning 2.0.0](https://img.shields.io/badge/semver-2.0.0-blue?style=flat&labelColor=%23343b43)](https://semver.org/spec/v2.0.0.html)
+[![Semantic Versioning 2.0.0](https://img.shields.io/badge/semver-2.0.0-%23FE5196?style=flat&labelColor=%23343b43)](https://semver.org/spec/v2.0.0.html)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white&labelColor=%23343b43)](https://conventionalcommits.org)
 ![Crates.io Version](https://img.shields.io/crates/v/lsid-downscaler?labelColor=%23343b43)
 ![Crates.io MSRV](https://img.shields.io/crates/msrv/lsid-downscaler?labelColor=%23343b43)
