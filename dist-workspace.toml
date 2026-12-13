@@ -21,3 +21,6 @@ targets = [
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
 ]
+# Publish the crate to crates.io once the GitHub Release is up
+# (see publish-crates-io.yml).
+publish-jobs = ["./publish-crates-io"]

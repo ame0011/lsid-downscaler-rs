@@ -1,0 +1,31 @@
+# crates.io への publish。release.yml (cargo-dist 生成) のカスタム
+# publish ジョブ (`publish-jobs = ["./publish-crates-io"]`) として呼び出される。
+# 呼び出し側は `secrets: inherit` のため CARGO_REGISTRY_TOKEN は自動で渡る。
+# 全ターゲットのビルドと GitHub Release の作成に成功した後にのみ実行され、
+# 不良バージョンを不可逆な crates.io に上げないようにする。
+name: Publish to crates.io
+
+on:
+  workflow_call:
+    inputs:
+      # dist のリリースワークフローが必ず渡してくる plan マニフェスト (JSON)。
+      # ここでは使わないが、呼び出し側が `with: plan:` を渡すため宣言が必要。
+      plan:
+        required: true
+        type: string
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  publish:
+    name: cargo publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked
