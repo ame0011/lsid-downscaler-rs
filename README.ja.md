@@ -19,8 +19,8 @@
 4分の1に縮小する:
 
 ```bash
-lsid-downscaler --scale 4 <INPUT> <OUTPUT>
-lsid-downscaler -r 4 <INPUT> <OUTPUT>
+lsid-downscaler --scale 4 input.png output.png
+lsid-downscaler -r 4 input.png output.png
 ```
 
 `--k` の既定値は `--scale` の切り上げ (`ceil(scale)`) です。例: `--scale 4` → `k=4`、`--scale 2.5` → `k=3`。
@@ -28,8 +28,8 @@ lsid-downscaler -r 4 <INPUT> <OUTPUT>
 画素数を指定して縮小する:
 
 ```bash
-lsid-downscaler --size 1920x1080 <INPUT> <OUTPUT>
-lsid-downscaler -s 1920x1080 <INPUT> <OUTPUT>
+lsid-downscaler --size 1920x1080 input.png output.png
+lsid-downscaler -s 1920x1080 input.png output.png
 ```
 
 `--size` は `--scale` と排他です。  
