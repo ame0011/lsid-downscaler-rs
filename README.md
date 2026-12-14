@@ -150,16 +150,24 @@ This is automated by [pushing a `v*` tag](.github/workflows/release.yml).
    cargo test --locked
    ```
 
-2. **Bump the version** — update `version` in `Cargo.toml` to the next release (e.g. `0.1.1`). `Cargo.lock` is synced to the new version when you run `cargo check` or similar, so commit both files and push to `main`.
+2. **Generate the changelog** — regenerate `CHANGELOG.md` from the commit history with [git-cliff](https://git-cliff.org/) (configured in `cliff.toml`). `--unreleased --tag` renders the commits since the previous tag under the version about to be released:
 
-3. **Create and push the tag** — create an annotated tag matching the `Cargo.toml` version and push it. If the tag and version do not match, the `verify` job fails and the release is aborted:
+   ```bash
+   git cliff --unreleased --tag v0.1.1 -o CHANGELOG.md
+   ```
+
+   Commit the result (e.g. `docs: update CHANGELOG.md for v0.1.1`). Keep commit messages conventional: `feat`/`fix`/`perf`/`refactor`/`ci`/`revert` become changelog entries, while `docs`/`chore`/`test`/`build`/`style` are skipped. A commit can be excluded from the changelog with a trailing `changelog: ignore` footer.
+
+3. **Bump the version** — update `version` in `Cargo.toml` to the next release (e.g. `0.1.1`). `Cargo.lock` is synced to the new version when you run `cargo check` or similar, so commit both files and push to `main`.
+
+4. **Create and push the tag** — create an annotated tag matching the `Cargo.toml` version and push it. If the tag and version do not match, the `verify` job fails and the release is aborted:
 
    ```bash
    git tag -a v0.1.1 -m "v0.1.1"
    git push origin v0.1.1
    ```
 
-4. **Verify the release** — pushing the tag starts the Release workflow. Watch it complete in the GitHub Actions tab, then confirm that both [crates.io](https://crates.io/crates/lsid-downscaler) and the GitHub Release have been updated.
+5. **Verify the release** — pushing the tag starts the Release workflow. Watch it complete in the GitHub Actions tab, then confirm that both [crates.io](https://crates.io/crates/lsid-downscaler) and the GitHub Release have been updated.
 
 The workflow runs `verify` (tag matches the `Cargo.toml` version + `cargo test`) → `build` (binaries for 8 targets) → `publish` (to crates.io) + `release` (GitHub Release with the binaries attached); `publish` and `release` run in parallel.
 

@@ -153,16 +153,24 @@ git config core.hooksPath .githooks
    cargo test --locked
    ```
 
-2. **バージョン更新** — `Cargo.toml` の `version` を次のリリース版(例 `0.1.1`)に更新する。`Cargo.lock` は `cargo check` などを実行すると新しいバージョンに同期されるので、両ファイルをコミットして `main` へ push する。
+2. **CHANGELOG 生成** — [git-cliff](https://git-cliff.org/)(設定は `cliff.toml`)でコミット履歴から `CHANGELOG.md` を再生成する。`--unreleased --tag` を付けると、前回タグ以降のコミットを今回のリリース版名で描画できる:
 
-3. **タグの作成と push** — `Cargo.toml` のバージョンと一致する注釈付きタグを打って push する。タグとバージョンが一致しない場合は `verify` ジョブが失敗し、リリースは中断される:
+   ```bash
+   git cliff --unreleased --tag v0.1.1 -o CHANGELOG.md
+   ```
+
+   生成結果をコミットする(例: `docs: update CHANGELOG.md for v0.1.1`)。コミットメッセージは Conventional Commits 規約に従うこと(`feat`/`fix`/`perf`/`refactor`/`ci`/`revert` が changelog の項目となり、`docs`/`chore`/`test`/`build`/`style` は除外される)。あるコミットを項目から外したい場合は、メッセージ末尾に `changelog: ignore` フッターを入れる。
+
+3. **バージョン更新** — `Cargo.toml` の `version` を次のリリース版(例 `0.1.1`)に更新する。`Cargo.lock` は `cargo check` などを実行すると新しいバージョンに同期されるので、両ファイルをコミットして `main` へ push する。
+
+4. **タグの作成と push** — `Cargo.toml` のバージョンと一致する注釈付きタグを打って push する。タグとバージョンが一致しない場合は `verify` ジョブが失敗し、リリースは中断される:
 
    ```bash
    git tag -a v0.1.1 -m "v0.1.1"
    git push origin v0.1.1
    ```
 
-4. **リリース確認** — タグの push により Release ワークフローが起動する。GitHub の Actions タブで完了を見届け、[crates.io](https://crates.io/crates/lsid-downscaler) と GitHub Release の両方が更新されたことを確認する。
+5. **リリース確認** — タグの push により Release ワークフローが起動する。GitHub の Actions タブで完了を見届け、[crates.io](https://crates.io/crates/lsid-downscaler) と GitHub Release の両方が更新されたことを確認する。
 
 ワークフローは `verify`(タグと `Cargo.toml` のバージョン一致 + `cargo test`)→ `build`(8 ターゲットのバイナリビルド)→ `publish`(crates.io へ publish)+ `release`(GitHub Release にバイナリを添付)の順で進行し、`publish` と `release` は並列に実行される。
 

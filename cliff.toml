@@ -1,0 +1,70 @@
+# git-cliff ~ changelog 生成設定
+# https://git-cliff.org/docs/configuration
+#
+# 運用: リリース前に `git cliff --unreleased --tag vX.Y.Z -o CHANGELOG.md` を
+# 実行して CHANGELOG.md を再生成する。コミットメッセージは AGENTS.md の
+# Conventional Commits 規約に従うこと。
+#
+# changelog に残したくないコミットはメッセージの末尾に
+# `changelog: ignore` フッターを入れると除外できる。
+
+[changelog]
+# ファイル先頭の固定ヘッダー (再生成時は毎回書き出される)。
+header = """
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+"""
+# リリースごとの本文テンプレート。Keep a Changelog のカテゴリー名にマッピングする。
+# group の `<!-- N -->` プレフィックスは並び順の制御用で、描画時に striptags で消える。
+# trim=false なので改行はテンプレート側で完全に制御している。
+body = """
+{% if version %}## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d", timezone="Asia/Tokyo") }}
+{% else %}## [Unreleased]
+{% endif %}{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim | upper_first }}
+{% for commit in commits %}- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}{% if commit.breaking %}[**BREAKING**] {% endif %}{{ commit.message | upper_first }}
+{% endfor %}{% endfor %}
+"""
+# リリース本文の前後の空白を詰めない (テンプレートで改行を制御しているため)。
+trim = false
+# 全文末尾に Keep a Changelog 形式の比較リンクをまとめる。
+# git-cliff 2.x の footer は releases 配列のコンテキストで 1 回だけ描画される。
+footer = """
+{% for release in releases %}{% if release.version %}{% if release.previous.version %}[{{ release.version | trim_start_matches(pat="v") }}]: <https://github.com/ame0011/lsid-downscaler-rs/compare/{{ release.previous.version }}...{{ release.version }}>
+{% else %}[{{ release.version | trim_start_matches(pat="v") }}]: <https://github.com/ame0011/lsid-downscaler-rs/releases/tag/{{ release.version }}>
+{% endif %}{% else %}{% if release.previous.version %}[Unreleased]: <https://github.com/ame0011/lsid-downscaler-rs/compare/{{ release.previous.version }}...HEAD>
+{% endif %}{% endif %}{% endfor %}"""
+
+[git]
+# Conventional Commits を解析し、非対応コミット (Initial commit など) は除外する。
+conventional_commits = true
+filter_unconventional = true
+# 1 コミットを複数行に分割しない (1 logical change = 1 commit の規約と合わせる)。
+split_commits = false
+commit_parsers = [
+    # 明示的に除外したいコミット (フッターで指定)。他の type より前に置くこと。
+    { footer = "^changelog: ?ignore", skip = true },
+    # feat!/fix! などの破壊的変更は BREAKING マーク付きで残す。
+    { message = "^feat", group = "<!-- 0 -->Added" },
+    { message = "^fix", group = "<!-- 4 -->Fixed" },
+    # 挙動や配布物の見た目が変わる変更は Changed。
+    { message = "^perf", group = "<!-- 1 -->Changed" },
+    { message = "^refactor", group = "<!-- 1 -->Changed" },
+    # リワーク系の ci コミットもリリース配布の仕様変更になるので載せる。
+    { message = "^ci", group = "<!-- 1 -->Changed" },
+    { message = "^revert", group = "<!-- 3 -->Removed" },
+    # 内部用の types は changelog に載せない。
+    { message = "^docs|^doc|^test|^build|^style|^chore", skip = true },
+]
+# 破壊的変更は上記の skip にも負けないようにする。
+protect_breaking_commits = true
+# 上記の parsers に該当しない conventional コミットも残す (新 type 対策)。
+filter_commits = false
+# v 付き SemVer タグのみをリリース境界として扱う。
+tag_pattern = "v[0-9].*"
+# 各セクション内は古い順。
+sort_commits = "oldest"
