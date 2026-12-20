@@ -64,6 +64,12 @@ pub enum Error {
     #[error("output path '{path}' is the same file as the input; refusing to overwrite it")]
     InputEqualsOutput { path: PathBuf },
 
+    /// The parent directory of the output file does not exist (or is not a
+    /// directory). Checked before the input is decoded so a mistyped output
+    /// path fails fast instead of after the whole downscale.
+    #[error("output directory '{path}' does not exist")]
+    OutputDirectoryMissing { path: PathBuf },
+
     /// The input image could not be decoded.
     #[error("failed to decode image: {0}")]
     Decode(#[from] image::ImageError),

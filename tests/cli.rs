@@ -300,6 +300,32 @@ fn numeric_options_are_validated_before_decoding() {
 }
 
 #[test]
+fn missing_output_directory_is_reported_before_decoding() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input(&dir);
+    let output = dir.path().join("no-such-dir").join("out.png");
+    // Undecodable stdin plus a missing output directory: the directory error
+    // must win over the decode error, proving the check happens before the
+    // input is read and decoded.
+    cmd()
+        .arg("-")
+        .arg(&output)
+        .write_stdin(b"not an image".as_slice())
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("output directory"));
+    // The missing directory must not be created.
+    assert!(!output.parent().unwrap().exists());
+    // A real input with a missing output directory reports the same error.
+    cmd()
+        .arg(&input)
+        .arg(&output)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("no-such-dir"));
+}
+
+#[test]
 fn missing_input_file_is_reported() {
     let dir = TempDir::new().unwrap();
     let output = dir.path().join("out.png");

@@ -183,6 +183,20 @@ fn run(cli: &Cli) -> Result<()> {
     if cli.format.is_some() && !to_stdout {
         return Err(Error::FormatWithFileOutput);
     }
+    if !to_stdout {
+        // Fail before decoding the (possibly large) input when the output
+        // directory is missing instead of letting `save_image` discover it
+        // after the whole downscale has run. A bare file name has an empty
+        // parent (the current directory), which always exists.
+        if let Some(parent) = cli.output.parent()
+            && !parent.as_os_str().is_empty()
+            && !parent.is_dir()
+        {
+            return Err(Error::OutputDirectoryMissing {
+                path: parent.to_path_buf(),
+            });
+        }
+    }
     if !to_stdout && cli.output.exists() {
         // Refuse to destroy the source image when input and output resolve to
         // the same file. Canonicalising covers case differences (Windows),
