@@ -28,11 +28,20 @@ predicates = "3.1.4"
 proptest = "1"
 tempfile = "3.27.0"
 
+[lints.rust]
+# `warnings` is rustc's pseudo-group for "every lint currently at warn
+# level" — the `[lints]` equivalent of the `-D warnings` flag. It covers
+# rustc and rustdoc lints and, unlike `[lints.clippy]` below, applies to
+# every cargo invocation (build, test, clippy, doc), not just clippy
+# runs. The negative priority lets future per-lint entries relax
+# individual lints.
+warnings = { level = "deny", priority = -1 }
+
 [lints.clippy]
-# Deny clippy's default lint set so a plain `cargo clippy` fails on any
-# lint warning. Declared here (instead of passing `-D warnings` in CI) so
-# local dev, CI, and release builds share one lint policy. The negative
-# priority lets future per-lint entries below relax individual lints.
+# Deny clippy's default lint set (`clippy::all`) explicitly, so the clippy
+# policy does not rely on rustc's default warn levels. Declared here
+# (instead of passing `-- -D warnings` in CI) so local dev, CI, and release
+# builds share one lint policy.
 all = { level = "deny", priority = -1 }
 
 [profile.release]

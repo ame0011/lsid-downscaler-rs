@@ -32,8 +32,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      # Lint levels live in Cargo.toml ([lints.clippy]), so a plain
-      # `cargo clippy` already fails on any lint warning.
+      # Lint levels live in Cargo.toml ([lints.rust] / [lints.clippy]), so
+      # a plain `cargo clippy` already fails on any warning.
       - run: cargo clippy --all-targets --locked
 
   test:

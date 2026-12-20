@@ -2,7 +2,7 @@
 # 注入されるステップ (`github-build-setup = "build-setup.yml"`)。
 # clippy / テストの失敗ではビルド (ひいてはリリース) を止め、以前の自前
 # ワークフローの verify ジョブと同じ「安全側」の方針を維持する。
-# lint レベルは Cargo.toml の [lints.clippy] に集約してあるため、素の
+# lint レベルは Cargo.toml の [lints] に集約してあるため、素の
 # `cargo clippy` ですでに警告時に落ちる。
 # フォーマットは GitHub Actions のステップ配列 (トップレベルが YAML 配列)。
 - name: Run clippy
