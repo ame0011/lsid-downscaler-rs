@@ -23,6 +23,19 @@ jobs:
           components: rustfmt
       - run: cargo fmt --all -- --check
 
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # Lint levels live in Cargo.toml ([lints.clippy]), so a plain
+      # `cargo clippy` already fails on any lint warning.
+      - run: cargo clippy --all-targets --locked
+
   test:
     name: Test (${{ matrix.os }})
     strategy:

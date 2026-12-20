@@ -28,6 +28,13 @@ predicates = "3.1.4"
 proptest = "1"
 tempfile = "3.27.0"
 
+[lints.clippy]
+# Deny clippy's default lint set so a plain `cargo clippy` fails on any
+# lint warning. Declared here (instead of passing `-D warnings` in CI) so
+# local dev, CI, and release builds share one lint policy. The negative
+# priority lets future per-lint entries below relax individual lints.
+all = { level = "deny", priority = -1 }
+
 [profile.release]
 lto = "fat"
 codegen-units = 1
