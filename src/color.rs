@@ -71,7 +71,7 @@ pub fn quantize_intensity(linear: f64) -> u8 {
 /// Planes produced by [`crate::io::load_image`] store exact members of the
 /// linearisation LUT (see [`srgb_to_linear_lut`]), so the source byte can be
 /// recovered by an exact table lookup instead of evaluating the ETRF `powf`
-/// per pixel: [`quantize_search_keys`] lists the LUT members cast through `T`
+/// per pixel: `quantize_search_keys` lists the LUT members cast through `T`
 /// (strictly increasing), a branchless binary search finds the member equal
 /// to the plane value, and the stored result is `quantize_intensity` of that
 /// key, so a hit is bit-identical to the reference evaluation by
