@@ -25,10 +25,11 @@ targets = [
 # .tar.zst is auto-detected by cargo-binstall (probes all supported
 # package formats, including Tzstd).
 unix-archive = ".tar.zst"
-# Steps run before `dist build` in every build job (see build-setup.yml):
-# a failing test suite stops the release, like the old hand-rolled verify
-# job did.
-github-build-setup = "build-setup.yml"
+# Steps run before `dist build` in every build job (see .github/build-setup.yml;
+# the path is resolved relative to .github/workflows, so the fragment lives one
+# directory up to keep GitHub Actions from parsing it as a standalone workflow).
+# A failing test suite stops the release, like the old hand-rolled verify job did.
+github-build-setup = "../build-setup.yml"
 # Publish the crate to crates.io once the GitHub Release is up
 # (see publish-crates-io.yml).
 publish-jobs = ["./publish-crates-io"]

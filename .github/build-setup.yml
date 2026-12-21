@@ -1,10 +1,13 @@
 # release.yml (cargo-dist 生成) のビルドジョブで `dist build` の実行前に
-# 注入されるステップ (`github-build-setup = "build-setup.yml"`)。
+# 注入されるステップ (`github-build-setup = "../build-setup.yml"`)。
 # clippy / テストの失敗ではビルド (ひいてはリリース) を止め、以前の自前
 # ワークフローの verify ジョブと同じ「安全側」の方針を維持する。
 # lint レベルは Cargo.toml の [lints] に集約してあるため、素の
 # `cargo clippy` ですでに警告時に落ちる。
 # フォーマットは GitHub Actions のステップ配列 (トップレベルが YAML 配列)。
+# cargo-dist 公式ガイドが推奨するように `.github/workflows/` の一位階
+# (.github/) に置き、GitHub Actions に単独ワークフローとして parse
+# させない (workflows/ 内に置くと毎 push で 0 秒の失敗 run が発生する)。
 - name: Run clippy
   run: cargo clippy --all-targets --locked
 - name: Run tests
