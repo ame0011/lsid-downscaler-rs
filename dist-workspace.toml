@@ -33,3 +33,13 @@ github-build-setup = "../build-setup.yml"
 # Publish the crate to crates.io once the GitHub Release is up
 # (see publish-crates-io.yml).
 publish-jobs = ["./publish-crates-io"]
+
+# cargo-dist 0.34.0 still templates actions/checkout@v6 into release.yml,
+# but Dependabot already bumped the generated file to v7 (and ci.yml uses
+# v7), so `dist plan` fails its out-of-date check and the Release workflow
+# is red on every PR. Pin the templated version to v7 until a cargo-dist
+# release templates v7 by default (axodotdev/cargo-dist#2508): bump
+# cargo-dist-version and drop this override then. If Dependabot proposes a
+# newer checkout major, update this value in the same change.
+[dist.github-action-commits]
+"actions/checkout" = "v7"
