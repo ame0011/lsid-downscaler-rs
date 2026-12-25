@@ -106,8 +106,8 @@ mod tests {
         for c in 0..3 {
             let hist = naive_histogram(&quantized[c], w, image.height, k as i64);
             let mx = hist.iter().copied().max().unwrap();
-            for i in 0..256 * 256 {
-                cnorm[c][i] = hist[i] as f64 / mx as f64;
+            for (i, cell) in cnorm[c].iter_mut().enumerate() {
+                *cell = hist[i] as f64 / mx as f64;
             }
         }
         let mut out = vec![vec![0.0; ow * geom.out_height]; 3];

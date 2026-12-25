@@ -276,8 +276,8 @@ pub(crate) mod tests {
             base.iter().rev().copied().collect::<Vec<u8>>(),
         ];
         let got = learn::<f64>(&quantized, w, h, 2, 5.0);
-        for c in 0..quantized.len() {
-            let hist = histogram(&quantized[c], w, h, 2);
+        for (c, channel) in quantized.iter().enumerate() {
+            let hist = histogram(channel, w, h, 2);
             let want = normalize_to_exp_lut(&hist, 5.0);
             assert_eq!(got.tables[c], want, "channel {c} mismatch");
         }

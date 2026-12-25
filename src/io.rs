@@ -203,9 +203,8 @@ fn encode_planes<T: Float + Send + Sync, W: Write>(
     // independent per pixel (evaluated in f64), so the buffer is filled in
     // parallel and the result is bit-identical to the serial loop.
     rgb.par_chunks_mut(3).enumerate().for_each(|(i, chunk)| {
-        for c in 0..3 {
-            chunk[c] =
-                quantize_intensity(image.planes[c][i].to_f64().expect("float widens to f64"));
+        for (c, cell) in chunk.iter_mut().enumerate() {
+            *cell = quantize_intensity(image.planes[c][i].to_f64().expect("float widens to f64"));
         }
     });
 
