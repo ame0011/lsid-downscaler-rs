@@ -127,6 +127,9 @@ jobs:
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
             echo "$HOME/.cargo/bin" >> $GITHUB_PATH
           fi
+      - name: "Ensure clippy is installed"
+        if: "${{ matrix.container }}"
+        run: "rustup component add clippy"
       - name: "Run clippy"
         run: "cargo clippy --all-targets --locked"
       - name: "Run tests"

@@ -8,6 +8,15 @@
 # cargo-dist 公式ガイドが推奨するように `.github/workflows/` の一位階
 # (.github/) に置き、GitHub Actions に単独ワークフローとして parse
 # させない (workflows/ 内に置くと毎 push で 0 秒の失敗 run が発生する)。
+# Windows のネイティブランナーを持たせないターゲット (aarch64/i686-pc-windows-msvc)
+# のクロスビルドに使う messense/cargo-xwin コンテナは、同梱の Rust
+# ツールチェーンに clippy コンポーネントが無いため、このステップで
+# 下の lint ゲート前に追加する。ネイティブランナーには clippy が既に
+# 導入済みなので、コンテナジョブに限定する (生成された "Install Rust"
+# ステップと同じ条件)。
+- name: Ensure clippy is installed
+  if: ${{ matrix.container }}
+  run: rustup component add clippy
 - name: Run clippy
   run: cargo clippy --all-targets --locked
 - name: Run tests
