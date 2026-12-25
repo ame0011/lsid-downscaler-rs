@@ -185,7 +185,7 @@ cargo deny check
 
    生成結果をコミットする(例: `docs: update CHANGELOG.md for v0.2.1`)。コミットメッセージは Conventional Commits 規約に従うこと(`feat`/`fix`/`perf`/`refactor`/`ci`/`revert` が changelog の項目となり、`docs`/`chore`/`test`/`build`/`style` は除外される)。あるコミットを項目から外したい場合は、メッセージ末尾に `changelog: ignore` フッターを入れる。
 
-3. **バージョン更新** — `Cargo.toml` の `version` を次のリリース版(例 `0.2.1`)に更新する。`Cargo.lock` は `cargo check` などを実行すると新しいバージョンに同期されるので、両ファイルをコミットして `main` へ push する。
+3. **バージョン更新** — `Cargo.toml` の `version` を次のリリース版(例 `0.2.1`)に更新する。あわせて両 README の Crates.io Size バッジの URL のバージョンも更新する(このバッジはバージョンの明示指定が必要なため、リリースに自動追従しない)。`Cargo.lock` は `cargo check` などを実行すると新しいバージョンに同期されるので、すべてコミットして `main` へ push する。
 
 4. **タグの作成と push** — `Cargo.toml` のバージョンと一致する注釈付きタグを打って push する。タグとバージョンが一致しない場合はリリースは中断される:
 
