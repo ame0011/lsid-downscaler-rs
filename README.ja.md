@@ -34,6 +34,8 @@ lsid-downscaler -r 4 input.png output.png
 ```bash
 lsid-downscaler --size 1920x1080 input.png output.png
 lsid-downscaler -s 1920x1080 input.png output.png
+lsid-downscaler -s 1920x input.png output.png
+lsid-downscaler -s x1080 input.png output.png
 ```
 
 `--size` は `--scale` と排他です。  

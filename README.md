@@ -33,6 +33,8 @@ Resize by specifying the pixel dimensions:
 ```bash
 lsid-downscaler --size 1920x1080 input.png output.png
 lsid-downscaler -s 1920x1080 input.png output.png
+lsid-downscaler -s 1920x input.png output.png
+lsid-downscaler -s x1080 input.png output.png
 ```
 
 `--size` cannot be used together with `--scale`.
