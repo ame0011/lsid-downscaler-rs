@@ -13,12 +13,12 @@ use image::{ImageDecoder, ImageEncoder};
 use predicates::prelude::*;
 use tempfile::TempDir;
 
-/// A small (64x64) RGB PNG with some colour variation, written into a fresh
-/// temp directory. Returns the image path; the caller keeps the `TempDir`
-/// guard alive so the directory outlives the CLI run.
-fn make_input(dir: &TempDir) -> PathBuf {
+/// A `width` x `height` RGB PNG with some colour variation, written into a
+/// fresh temp directory. Returns the image path; the caller keeps the
+/// `TempDir` guard alive so the directory outlives the CLI run.
+fn make_input_wh(dir: &TempDir, width: u32, height: u32) -> PathBuf {
     let path = dir.path().join("input.png");
-    let mut img = image::RgbImage::new(64, 64);
+    let mut img = image::RgbImage::new(width, height);
     for (i, px) in img.pixels_mut().enumerate() {
         let v = (i as u32 as u8).wrapping_mul(3);
         *px = image::Rgb([v, v.wrapping_add(7), v.wrapping_add(13)]);
@@ -27,6 +27,11 @@ fn make_input(dir: &TempDir) -> PathBuf {
         .save(&path)
         .expect("write test input PNG");
     path
+}
+
+/// A small (64x64) RGB PNG; see [`make_input_wh`].
+fn make_input(dir: &TempDir) -> PathBuf {
+    make_input_wh(dir, 64, 64)
 }
 
 /// The bytes of [`make_input`]'s image, for feeding the binary through a
@@ -185,8 +190,7 @@ fn malformed_size_values_are_usage_errors() {
     for size in [
         "abc",
         "1920",
-        "16x",
-        "x16",
+        "x",
         "0x16",
         "16x0",
         "-1x-1",
@@ -254,6 +258,81 @@ fn size_matching_scale_gives_identical_output() {
         fs::read(&by_scale).expect("read --scale output"),
         fs::read(&by_size).expect("read --size output")
     );
+}
+
+#[test]
+fn partial_size_preserves_aspect_ratio() {
+    let dir = TempDir::new().unwrap();
+    // A 64x32 (2:1) input: each partial form must hit the given axis and
+    // derive the other proportionally (32 * 16 / 64 = 8), not stretch it.
+    let input = make_input_wh(&dir, 64, 32);
+    let by_width = dir.path().join("by_width.png");
+    cmd()
+        .arg(&input)
+        .arg(&by_width)
+        .arg("--size")
+        .arg("16x")
+        .assert()
+        .success();
+    assert_eq!(image_size(&by_width), (16, 8));
+    let by_height = dir.path().join("by_height.png");
+    cmd()
+        .arg(&input)
+        .arg(&by_height)
+        .arg("--size")
+        .arg("x8")
+        .assert()
+        .success();
+    assert_eq!(image_size(&by_height), (16, 8));
+}
+
+#[test]
+fn partial_size_matches_full_size() {
+    let dir = TempDir::new().unwrap();
+    // `-s 16x` on a 64x32 input derives height 8, so it must resolve to
+    // exactly the same geometry as `-s 16x8` and produce byte-identical
+    // output.
+    let input = make_input_wh(&dir, 64, 32);
+    let partial = dir.path().join("partial.png");
+    let full = dir.path().join("full.png");
+    cmd()
+        .arg(&input)
+        .arg(&partial)
+        .arg("--size")
+        .arg("16x")
+        .assert()
+        .success();
+    cmd()
+        .arg(&input)
+        .arg(&full)
+        .arg("--size")
+        .arg("16x8")
+        .assert()
+        .success();
+    assert_eq!(
+        fs::read(&partial).expect("read partial --size output"),
+        fs::read(&full).expect("read full --size output")
+    );
+}
+
+#[test]
+fn partial_size_not_smaller_than_input_is_an_error() {
+    let dir = TempDir::new().unwrap();
+    let input = make_input_wh(&dir, 64, 32);
+    let output = dir.path().join("out.png");
+    // The given axis must still be a downscale: `-s 64x` / `-s x32` keep it
+    // (no downscale) and `-s 128x` / `-s x64` would upscale it.
+    for size in ["64x", "128x", "x32", "x64"] {
+        cmd()
+            .arg(&input)
+            .arg(&output)
+            .arg("--size")
+            .arg(size)
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains("smaller than the input"));
+        assert!(!output.exists());
+    }
 }
 
 #[test]

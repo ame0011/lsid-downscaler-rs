@@ -37,6 +37,21 @@ pub fn downscale<T: Float + Send + Sync>(
         Target::Size { width, height } => {
             crate::geometry::Geometry::new_for_size(image.width, image.height, width, height)?
         }
+        // A partial size (one axis given, as in the CLI's `1280x` / `x720`
+        // forms): derive the other axis proportionally so the output keeps
+        // the input's aspect ratio, then resolve it exactly like a full
+        // `Size` target. The derived axis can be 0 or fail to downscale;
+        // `new_for_size` rejects both.
+        Target::Width(width) => {
+            let height =
+                crate::geometry::aspect_preserving_dimension(image.height, width, image.width);
+            crate::geometry::Geometry::new_for_size(image.width, image.height, width, height)?
+        }
+        Target::Height(height) => {
+            let width =
+                crate::geometry::aspect_preserving_dimension(image.width, height, image.height);
+            crate::geometry::Geometry::new_for_size(image.width, image.height, width, height)?
+        }
     };
     // Non-finite alpha would make every weight NaN or infinite (a silent
     // black output), so it is rejected here, after the target check to keep
@@ -170,6 +185,117 @@ mod tests {
                 "target {tw}x{th} must be rejected"
             );
         }
+    }
+
+    /// `Target::Width` / `Target::Height` hit the given axis exactly and
+    /// derive the other proportionally, preserving the input's aspect ratio
+    /// (the CLI's partial `--size` forms).
+    #[test]
+    fn partial_size_targets_preserve_aspect_ratio() {
+        let image = flat_image(16, 8);
+        // Width 4: height = round(8 * 4 / 16) = 2 — the 16x8 input halved.
+        let by_width = Options {
+            target: Target::Width(4),
+            alpha: 5.0,
+            k: None,
+        };
+        let (out, _) = downscale(&image, &by_width).unwrap();
+        assert_eq!((out.width, out.height), (4, 2));
+        // Height 2: width = round(16 * 2 / 8) = 4.
+        let by_height = Options {
+            target: Target::Height(2),
+            alpha: 5.0,
+            k: None,
+        };
+        let (out, _) = downscale(&image, &by_height).unwrap();
+        assert_eq!((out.width, out.height), (4, 2));
+    }
+
+    /// A partial size resolves to the same geometry as the equivalent full
+    /// `Size` target, so the outputs must be bit-for-bit identical.
+    #[test]
+    fn partial_size_matches_full_size_bit_for_bit() {
+        // Deterministic variation so the filter weights actually bite.
+        let mut plane = Vec::with_capacity(16 * 8);
+        for i in 0..16 * 8 {
+            plane.push((i as f64 * 7.0) % 256.0);
+        }
+        let image = LinearImage {
+            width: 16,
+            height: 8,
+            planes: vec![plane.clone(), plane.clone(), plane],
+        };
+        let full = Options {
+            target: Target::Size {
+                width: 4,
+                height: 2,
+            },
+            alpha: 5.0,
+            k: None,
+        };
+        let by_width = Options {
+            target: Target::Width(4),
+            alpha: 5.0,
+            k: None,
+        };
+        let by_height = Options {
+            target: Target::Height(2),
+            alpha: 5.0,
+            k: None,
+        };
+        let (a, _) = downscale(&image, &full).unwrap();
+        let (b, _) = downscale(&image, &by_width).unwrap();
+        let (c, _) = downscale(&image, &by_height).unwrap();
+        assert_eq!(a.planes, b.planes);
+        assert_eq!(a.planes, c.planes);
+    }
+
+    /// Partial sizes must still reject targets that do not downscale: a given
+    /// axis at or beyond the input's, and a derived axis that fails to shrink
+    /// because rounding lifts it to the input's dimension.
+    #[test]
+    fn partial_size_targets_reject_non_downscale() {
+        let image = flat_image(8, 8);
+        // Given axis equal to or larger than the input: not a downscale.
+        for axis in [8usize, 16] {
+            let options = Options {
+                target: Target::Width(axis),
+                alpha: 5.0,
+                k: None,
+            };
+            assert!(
+                matches!(
+                    downscale(&image, &options),
+                    Err(Error::InvalidTargetSize { .. })
+                ),
+                "width {axis} must be rejected on an 8x8 image"
+            );
+            let options = Options {
+                target: Target::Height(axis),
+                alpha: 5.0,
+                k: None,
+            };
+            assert!(
+                matches!(
+                    downscale(&image, &options),
+                    Err(Error::InvalidTargetSize { .. })
+                ),
+                "height {axis} must be rejected on an 8x8 image"
+            );
+        }
+        // A derived axis that rounds up to the input's dimension is a
+        // pass-through: on a 100x40 input, width 99 derives height
+        // round(40 * 99 / 100) = 40, which must be rejected.
+        let wide = flat_image(100, 40);
+        let options = Options {
+            target: Target::Width(99),
+            alpha: 5.0,
+            k: None,
+        };
+        assert!(matches!(
+            downscale(&wide, &options),
+            Err(Error::InvalidTargetSize { .. })
+        ));
     }
 
     /// `k: None` must default to the geometry's window size: the output has

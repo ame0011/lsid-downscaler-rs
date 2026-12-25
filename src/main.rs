@@ -33,6 +33,9 @@ struct Cli {
     /// (or the short form `-s 1920x1080`).
     /// Each axis is scaled by its own factor, so a differing aspect ratio
     /// stretches the image; both dimensions must be smaller than the input's.
+    /// Omitting one dimension (`1920x` or `x1080`) keeps the aspect ratio
+    /// instead: the given axis is hit exactly and the other is derived
+    /// proportionally.
     /// Mutually exclusive with `--scale`.
     #[arg(
         short = 's',
@@ -41,7 +44,7 @@ struct Cli {
         conflicts_with = "scale",
         help_heading = "Image quality options"
     )]
-    size: Option<(u32, u32)>,
+    size: Option<SizeSpec>,
 
     /// Co-occurrence weight strength; must be a finite number. Larger values
     /// make the normalised co-occurrence dominate the weight; near 0
@@ -124,16 +127,46 @@ impl OutputFormat {
 /// Downscaling factor used when neither `--scale` nor `--size` is given.
 const DEFAULT_SCALE: f64 = 4.0;
 
-/// Parses a `WIDTHxHEIGHT` value for `--size` (e.g. `1920x1080`); the
-/// separator may be `x` or `X`. Both dimensions must be positive integers.
-fn parse_size(s: &str) -> std::result::Result<(u32, u32), String> {
+/// What a `--size` value specified: both axes, or one axis whose counterpart
+/// is derived from the input's aspect ratio.
+#[derive(Clone)]
+enum SizeSpec {
+    /// `WIDTHxHEIGHT`: both axes given exactly.
+    Full(u32, u32),
+    /// `WIDTHx`: the width is given, the height is derived.
+    WidthOnly(u32),
+    /// `xHEIGHT`: the height is given, the width is derived.
+    HeightOnly(u32),
+}
+
+/// Parses a `--size` value: `WIDTHxHEIGHT` (e.g. `1920x1080`), or a single
+/// axis with the other omitted (`1280x` / `x720`) to derive it from the
+/// input's aspect ratio. The `x`/`X` separator is required; a given
+/// dimension must be a positive integer.
+fn parse_size(s: &str) -> std::result::Result<SizeSpec, String> {
     let mut parts = s.split(['x', 'X']);
     let (Some(width), Some(height), None) = (parts.next(), parts.next(), parts.next()) else {
-        return Err("expected WIDTHxHEIGHT, e.g. 1920x1080".to_string());
+        return Err("expected WIDTHxHEIGHT, e.g. 1920x1080, or one axis: 1280x / x720".to_string());
     };
-    let width = parse_dimension(width, "width")?;
-    let height = parse_dimension(height, "height")?;
-    Ok((width, height))
+    // An omitted axis is derived proportionally inside `downscale`, which
+    // needs the decoded image's dimensions; at least one must be given.
+    let width = if width.is_empty() {
+        None
+    } else {
+        Some(parse_dimension(width, "width")?)
+    };
+    let height = if height.is_empty() {
+        None
+    } else {
+        Some(parse_dimension(height, "height")?)
+    };
+    match (width, height) {
+        (Some(width), Some(height)) => Ok(SizeSpec::Full(width, height)),
+        (Some(width), None) => Ok(SizeSpec::WidthOnly(width)),
+        (None, Some(height)) => Ok(SizeSpec::HeightOnly(height)),
+        // `x` alone: the separator is there but neither axis is.
+        (None, None) => Err("expected at least one dimension, e.g. 1280x or x720".to_string()),
+    }
 }
 
 /// Parses one dimension of `--size`: a positive decimal integer.
@@ -163,10 +196,14 @@ fn run(cli: &Cli) -> Result<()> {
     // input needs the decoded dimensions and happens in `downscale`, which
     // re-checks everything for library callers.
     let target = match cli.size {
-        Some((width, height)) => Target::Size {
+        Some(SizeSpec::Full(width, height)) => Target::Size {
             width: width as usize,
             height: height as usize,
         },
+        // A partial size resolves inside `downscale`, which needs the
+        // decoded image's aspect ratio to derive the missing axis.
+        Some(SizeSpec::WidthOnly(width)) => Target::Width(width as usize),
+        Some(SizeSpec::HeightOnly(height)) => Target::Height(height as usize),
         // `--size` and `--scale` are mutually exclusive (clap enforces it),
         // so at most one of the two is present here.
         None => Target::Scale(cli.scale.unwrap_or(DEFAULT_SCALE)),

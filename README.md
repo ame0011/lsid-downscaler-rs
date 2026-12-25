@@ -39,6 +39,7 @@ lsid-downscaler -s 1920x1080 input.png output.png
 If neither is specified, the default `--scale 4` is used.
 
 If the aspect ratio differs from that of the original image, the image will be stretched (for example, specifying `--size 32x8` for a 64x64 input produces a 32x8 output).
+Omitting one dimension keeps the aspect ratio instead (ImageMagick style): `--size 1280x` scales the width to 1280 pixels and derives the height proportionally, and `--size x720` scales the height to 720 pixels and derives the width.
 The automatically set value for `--k` is the ceiling of the larger of the vertical and horizontal scale factors.
 
 Input/output via pipes:

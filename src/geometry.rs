@@ -23,6 +23,21 @@ pub fn check_scale(scale: f64) -> Result<()> {
     Ok(())
 }
 
+/// The length of the axis *not* being fixed, derived so that fixing
+/// `specified_axis` to `specified` preserves the input's aspect ratio:
+/// `round(other * specified / specified_axis)` (half up).
+///
+/// This backs the partial size targets ([`crate::data::Target::Width`] /
+/// [`crate::data::Target::Height`], the CLI's `1280x` / `x720` forms): the
+/// given axis is hit exactly and this derives the other. The result can be 0
+/// when `specified` is too small relative to `other`; [`Geometry::new_for_size`]
+/// then rejects it as an invalid target instead of distorting the aspect
+/// ratio. `specified_axis` must be at least 1, which an image's dimensions
+/// always are.
+pub fn aspect_preserving_dimension(other: usize, specified: usize, specified_axis: usize) -> usize {
+    round_half_up(other as f64 * specified as f64 / specified_axis as f64)
+}
+
 /// The downscaling grid for one image.
 #[derive(Debug, Clone)]
 pub struct Geometry {
@@ -303,5 +318,18 @@ mod tests {
         // the 8-row height.
         let err = Geometry::new_for_size(16, 8, 1, 4).unwrap_err();
         assert!(matches!(err, Error::ImageTooSmall { .. }));
+    }
+
+    #[test]
+    fn aspect_preserving_dimension_scales_proportionally() {
+        // Fixing the width of a 64x32 input to 16 derives height 32*16/64 = 8.
+        assert_eq!(aspect_preserving_dimension(32, 16, 64), 8);
+        // Fixing the height to 8 derives width 64*8/32 = 16.
+        assert_eq!(aspect_preserving_dimension(64, 8, 32), 16);
+        // Rounds half up like the rest of the geometry: 40*99/100 = 39.6 -> 40.
+        assert_eq!(aspect_preserving_dimension(40, 99, 100), 40);
+        // A specified axis too small for the other derives 0, which
+        // `new_for_size` rejects as an invalid target.
+        assert_eq!(aspect_preserving_dimension(10, 1, 1000), 0);
     }
 }

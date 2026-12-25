@@ -107,6 +107,32 @@ fn image_with_size_strategy() -> BoxedStrategy<(LinearImage<f64>, usize, usize)>
         .boxed()
 }
 
+/// A random small image plus a strictly-smaller target for one axis
+/// (`by_width` selects which); the other axis is derived proportionally and
+/// may end up as a pass-through or round to 0, which must surface as the
+/// documented errors.
+fn image_with_partial_size_strategy() -> BoxedStrategy<(LinearImage<f64>, bool, usize)> {
+    (
+        2..=MAX_SIDE,
+        2..=MAX_SIDE,
+        prop::collection::vec(any::<u8>(), 3 * MAX_SIDE * MAX_SIDE),
+        any::<bool>(),
+        1usize..48,
+    )
+        .prop_map(|(w, h, bytes, by_width, raw)| {
+            // Fold the raw draw into the strictly-smaller range 1..=w-1
+            // (or h-1) for the chosen axis.
+            let axis = if by_width { w - 1 } else { h - 1 };
+            let value = raw % axis + 1;
+            (
+                image_from_bytes::<f64>(w, h, &bytes[..3 * w * h]),
+                by_width,
+                value,
+            )
+        })
+        .boxed()
+}
+
 proptest! {
     #[test]
     fn geometry_uniform_scale_invariants(
@@ -251,6 +277,55 @@ proptest! {
             }
             Err(e) => {
                 prop_assert!(matches!(e, Error::ImageTooSmall { .. }), "unexpected error {e}");
+            }
+        }
+    }
+
+    #[test]
+    fn downscale_partial_size_targets(
+        (image, by_width, value) in image_with_partial_size_strategy(),
+        alpha in -20.0f64..20.0,
+    ) {
+        // The CLI's partial `--size` forms (`1280x` / `x720`): the given
+        // axis is hit exactly and the other is derived proportionally.
+        let target = if by_width {
+            Target::Width(value)
+        } else {
+            Target::Height(value)
+        };
+        let options = Options { target, alpha, k: None };
+        match downscale(&image, &options) {
+            Ok((out, _timings)) => {
+                let (w, h) = (image.width, image.height);
+                if by_width {
+                    prop_assert_eq!(out.width, value);
+                    prop_assert_eq!(
+                        out.height,
+                        round_half_up(h as f64 * value as f64 / w as f64)
+                    );
+                } else {
+                    prop_assert_eq!(out.height, value);
+                    prop_assert_eq!(
+                        out.width,
+                        round_half_up(w as f64 * value as f64 / h as f64)
+                    );
+                }
+                prop_assert_eq!(out.channels(), 3);
+                for plane in &out.planes {
+                    prop_assert_eq!(plane.len(), out.width * out.height);
+                    for &v in plane {
+                        prop_assert!((0.0..=255.0 + 1e-6).contains(&v), "non-finite output {v}");
+                    }
+                }
+            }
+            Err(e) => {
+                // The derived axis can be a pass-through or round to 0
+                // (InvalidTargetSize), or the window may not fit the image
+                // (ImageTooSmall).
+                prop_assert!(
+                    matches!(e, Error::InvalidTargetSize { .. } | Error::ImageTooSmall { .. }),
+                    "unexpected error {e}"
+                );
             }
         }
     }

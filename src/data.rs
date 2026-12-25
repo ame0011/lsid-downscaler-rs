@@ -38,12 +38,23 @@ pub enum Target {
     /// each axis by its own factor (stretching the image). Both dimensions
     /// must be at least 1 and strictly smaller than the input's.
     Size { width: usize, height: usize },
+    /// An exact output width; the height follows proportionally, so the
+    /// output preserves the input's aspect ratio (unlike [`Target::Size`]).
+    /// The width must be at least 1 and strictly smaller than the input's;
+    /// `downscale` derives the height from the decoded image's dimensions.
+    Width(usize),
+    /// An exact output height; the width follows proportionally, so the
+    /// output preserves the input's aspect ratio (unlike [`Target::Size`]).
+    /// The height must be at least 1 and strictly smaller than the input's;
+    /// `downscale` derives the width from the decoded image's dimensions.
+    Height(usize),
 }
 
 /// Downscaling parameters.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// What to downscale to: a uniform factor or exact output dimensions.
+    /// What to downscale to: a uniform factor, exact output dimensions, or
+    /// one exact dimension with the other derived to keep the aspect ratio.
     pub target: Target,
     /// Co-occurrence weight strength; must be finite. Larger values make the
     /// normalised co-occurrence value dominate the weight; near 0 the
