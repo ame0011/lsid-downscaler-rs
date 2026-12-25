@@ -1,18 +1,18 @@
 #!/bin/sh
-# 未整形の Rust コードを含むコミットを拒否する(pre-commit フック)
+# Pre-commit hook: reject commits containing unformatted Rust code
 
-# ステージ済みに .rs ファイルがない場合はチェックをスキップ
+# Skip the check if no .rs files are staged
 if ! git diff --cached --name-only --diff-filter=ACM | grep -q '\.rs$'; then
     exit 0
 fi
 
-# cargo が使えない環境ではスキップ(警告のみ)
+# Skip (with a warning) when cargo is not available
 if ! command -v cargo >/dev/null 2>&1; then
-    echo "警告: cargo が見つからないため整形チェックをスキップします。" >&2
+    echo "warning: skipping format check because cargo was not found." >&2
     exit 0
 fi
 
 if ! cargo fmt --check; then
-    echo "エラー: 未整形のコードがあります。'cargo fmt' を実行して再ステージしてください。" >&2
+    echo "error: unformatted code detected. run 'cargo fmt' and re-stage the changes." >&2
     exit 1
 fi
