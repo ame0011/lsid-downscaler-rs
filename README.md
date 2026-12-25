@@ -158,7 +158,7 @@ cargo deny check
 
 ### Branch protection
 
-`main` is protected: pull requests can only be merged once **all CI checks pass** (format, clippy, tests, and the cargo-deny dependency policy), and the rule applies to administrators as well. Direct pushes to `main` are not gated. The configuration lives in the repository settings (Settings → Branches) rather than in version control, so renaming CI jobs or changing the test matrix in `ci.yml` requires updating the rule to match — otherwise pull requests stay blocked.
+`main` is a protected branch with **all CI checks** (format, clippy, tests, and the cargo-deny dependency policy) configured as required status checks. These gate pull-request merges and direct pushes for collaborators; repository admins are exempt, so direct pushes to `main` by the maintainer keep working, and for pull requests (e.g. Dependabot's) the checks serve as the visible quality bar to satisfy before merging. The configuration lives in the repository settings (Settings → Branches) rather than in version control — renaming CI jobs or changing the test matrix in `ci.yml` requires updating the rule to match, or pull requests stay blocked.
 
 ### Release process
 
