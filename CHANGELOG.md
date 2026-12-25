@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deny rustc and rustdoc warnings via [lints.rust]
 - Move build-setup fragment out of .github/workflows
 - Pin generated checkout action to v7
+- Ensure clippy is installed in cross-build containers
 
 ### Fixed
 - Fail fast when the output directory does not exist
