@@ -139,6 +139,17 @@ git config core.hooksPath .githooks
 
 以後 `git commit` 時に `cargo fmt --check` が実行され、ステージ済みの Rust ファイルに未整形のコードがあるとコミットが拒否されます(Rust ファイルを含まないコミットではスキップされます)。
 
+### 依存関係チェック
+
+依存関係ポリシーは [cargo-deny](https://embarkstudios.github.io/cargo-deny/)(設定: [`deny.toml`](deny.toml))で強制する。RustSec のセキュリティ勧告、厳格なライセンス許可リスト(copyleft ライセンスは不可)、ワイルドカード版指定の禁止、crates.io のみからの依存取得をチェックする。チェック対象のグラフは配布している 8 ターゲットに限定している。CI では push と pull request のたびに `cargo deny check` を実行する。
+
+ローカルで実行する場合:
+
+```bash
+cargo install cargo-deny  # or: cargo binstall cargo-deny
+cargo deny check
+```
+
 ### リリース手順
 
 [`v*` タグの push](.github/workflows/release.yml) により自動化されている。

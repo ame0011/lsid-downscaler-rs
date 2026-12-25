@@ -1,0 +1,67 @@
+# Dependency policy for lsid-downscaler, checked by `cargo deny check`.
+#
+# CI runs this on every push/PR (the "deny" job in .github/workflows/ci.yml,
+# via EmbarkStudios/cargo-deny-action). To run it locally:
+#
+#     cargo install cargo-deny   # or: cargo binstall cargo-deny
+#     cargo deny check
+#
+# Reference: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# Check only the targets this project actually ships — the same eight as in
+# dist-workspace.toml. Target-specific dependencies that can never reach a
+# distributed binary (e.g. r-efi, which getrandom pulls in only for UEFI
+# targets) stay out of the checked graph, keeping the license policy strict.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "i686-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "i686-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+
+[advisories]
+# Vulnerability advisories always fail the check (not configurable). These
+# three keep cargo-deny's defaults, stated explicitly so the policy is visible:
+# `unmaintained`/`unsound` only fail for *direct* dependencies, so a stale
+# transitive crate is a signal, not a build blocker; yanked versions warn.
+unmaintained = "workspace"
+unsound = "workspace"
+yanked = "warn"
+# Escape hatch for advisories with no fix yet. Prefer an expiry so stale
+# ignores resurface: { id = "RUSTSEC-XXXX-XXXX", reason = "...", expiry = "2026-12-31" }
+ignore = []
+
+[bans]
+# Duplicate versions in a ~190-crate tree are normal; surface them as warnings
+# (Dependabot bumps resolve most over time) instead of failing the build.
+multiple-versions = "warn"
+# No wildcard ("*") version requirements anywhere in the tree.
+wildcards = "deny"
+
+[licenses]
+# Exactly the licenses present in the current tree, nothing more: when a bump
+# introduces a new license the check fails until it is reviewed and added here
+# on purpose. Copyleft (LGPL/GPL/...) is deliberately absent — this project
+# ships binaries and is dual-licensed MIT/Apache-2.0.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "MIT",
+    "MIT-0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[sources]
+# crates.io only: no git dependencies, no third-party registries.
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -136,6 +136,17 @@ git config core.hooksPath .githooks
 
 From then on, `cargo fmt --check` runs on `git commit`, and the commit is rejected if any staged Rust file contains unformatted code (it is skipped for commits that contain no Rust files).
 
+### Dependency checks
+
+The dependency policy is enforced with [cargo-deny](https://embarkstudios.github.io/cargo-deny/) (configuration: [`deny.toml`](deny.toml)): RustSec security advisories, a strict license allowlist (copyleft licenses are not accepted), no wildcard version requirements, and crates.io-only dependency sources. The checked graph is limited to the eight shipped targets. CI runs `cargo deny check` on every push and pull request.
+
+To run it locally:
+
+```bash
+cargo install cargo-deny  # or: cargo binstall cargo-deny
+cargo deny check
+```
+
 ### Release process
 
 This is automated by [pushing a `v*` tag](.github/workflows/release.yml).

@@ -48,3 +48,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
+
+  deny:
+    name: Dependency policy (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Runs `cargo deny check --all-features --locked` against deny.toml in a
+      # container with cargo-deny preinstalled: RustSec advisories, license
+      # allowlist, bans, and sources. `--locked` checks the exact Cargo.lock
+      # tree, the same policy as the clippy and test jobs above.
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: --all-features --locked
