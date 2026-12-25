@@ -6,7 +6,7 @@
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white&labelColor=%23343b43)](https://conventionalcommits.org)
 ![Crates.io Version](https://img.shields.io/crates/v/lsid-downscaler?labelColor=%23343b43)
 ![Crates.io MSRV](https://img.shields.io/crates/msrv/lsid-downscaler?labelColor=%23343b43)
-![Crates.io Size (version)](https://img.shields.io/crates/size/lsid-downscaler/0.2.0?labelColor=%23343b43)
+![Crates.io Size (version)](https://img.shields.io/crates/size/lsid-downscaler/0.3.0?labelColor=%23343b43)
 ![Crates.io Downloads (latest version)](https://img.shields.io/crates/dv/lsid-downscaler?labelColor=%23343b43)
 
 [English](README.md) | **日本語**
