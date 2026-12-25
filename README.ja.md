@@ -6,7 +6,7 @@
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white&labelColor=%23343b43)](https://conventionalcommits.org)
 ![Crates.io Version](https://img.shields.io/crates/v/lsid-downscaler?labelColor=%23343b43)
 ![Crates.io MSRV](https://img.shields.io/crates/msrv/lsid-downscaler?labelColor=%23343b43)
-![Crates.io Size (version)](https://img.shields.io/crates/size/lsid-downscaler/0.1.0?labelColor=%23343b43)
+![Crates.io Size (version)](https://img.shields.io/crates/size/lsid-downscaler/0.2.0?labelColor=%23343b43)
 ![Crates.io Downloads (latest version)](https://img.shields.io/crates/dv/lsid-downscaler?labelColor=%23343b43)
 
 [English](README.md) | **日本語**
@@ -44,6 +44,12 @@ lsid-downscaler -s x1080 input.png output.png
 アスペクト比が元画像と異なる場合は引き伸ばしになります(64x64 の入力に `--size 32x8` を指定すると 32x8 の出力)。  
 片側だけの指定(ImageMagick スタイル)はアスペクト比を維持します: `--size 1280x` は横幅を 1280 ピクセルに縮小し、縦幅をアスペクト比を保って比例的に導出します(`--size x720` は縦幅を 720 ピクセルに縮小して横幅を導出)。  
 自動設定される `--k` の値は縦か横の倍率の最大値の切り上げになります。
+
+その他の品質オプション:
+
+- `--alpha`(既定 `5`): co-occurrence の重み付けの強さ。大きいほど正規化された co-occurrence が重みを支配し、`0` に近いと box average に近くなります。負値を指定すると重み付けが反転し、よくある色ではなく珍しい色が強調されるため、`1` 以上を推奨します。
+- `--k`: 自動設定される近傍サイズを上書きします(論文では `k >= scale` を推奨)。
+- `--timings`: 段階別の計測時刻を stderr に出力します。
 
 パイプからの入出力:
 
@@ -163,34 +169,34 @@ cargo deny check
 
 **前提**: リリース対象の変更がすべて `main` にマージ済みであること。また、crates.io への publish に使う `CARGO_REGISTRY_TOKEN`(publish 権限付き API トークン)がリポジトリの secrets に設定済みであること。
 
-1. **品質チェック** — 以下がすべて通ることを確認する:
+1. **品質チェック** — 以下がすべて通ることを確認する(lint ポリシーは `Cargo.toml` の `[lints.rust]` / `[lints.clippy]` に集約してあるため、素の `cargo clippy` ですでに警告時に落ちる):
 
    ```bash
    cargo fmt --all -- --check
-   cargo clippy --all-targets -- -D warnings
+   cargo clippy --all-targets --locked
    cargo test --locked
    ```
 
 2. **CHANGELOG 生成** — [git-cliff](https://git-cliff.org/)(設定は `cliff.toml`)でコミット履歴から `CHANGELOG.md` を再生成する。`--unreleased --tag` を付けると、前回タグ以降のコミットを今回のリリース版名で描画できる:
 
    ```bash
-   git cliff --unreleased --tag v0.1.1 -o CHANGELOG.md
+   git cliff --unreleased --tag v0.2.1 -o CHANGELOG.md
    ```
 
-   生成結果をコミットする(例: `docs: update CHANGELOG.md for v0.1.1`)。コミットメッセージは Conventional Commits 規約に従うこと(`feat`/`fix`/`perf`/`refactor`/`ci`/`revert` が changelog の項目となり、`docs`/`chore`/`test`/`build`/`style` は除外される)。あるコミットを項目から外したい場合は、メッセージ末尾に `changelog: ignore` フッターを入れる。
+   生成結果をコミットする(例: `docs: update CHANGELOG.md for v0.2.1`)。コミットメッセージは Conventional Commits 規約に従うこと(`feat`/`fix`/`perf`/`refactor`/`ci`/`revert` が changelog の項目となり、`docs`/`chore`/`test`/`build`/`style` は除外される)。あるコミットを項目から外したい場合は、メッセージ末尾に `changelog: ignore` フッターを入れる。
 
-3. **バージョン更新** — `Cargo.toml` の `version` を次のリリース版(例 `0.1.1`)に更新する。`Cargo.lock` は `cargo check` などを実行すると新しいバージョンに同期されるので、両ファイルをコミットして `main` へ push する。
+3. **バージョン更新** — `Cargo.toml` の `version` を次のリリース版(例 `0.2.1`)に更新する。`Cargo.lock` は `cargo check` などを実行すると新しいバージョンに同期されるので、両ファイルをコミットして `main` へ push する。
 
-4. **タグの作成と push** — `Cargo.toml` のバージョンと一致する注釈付きタグを打って push する。タグとバージョンが一致しない場合は `verify` ジョブが失敗し、リリースは中断される:
+4. **タグの作成と push** — `Cargo.toml` のバージョンと一致する注釈付きタグを打って push する。タグとバージョンが一致しない場合はリリースは中断される:
 
    ```bash
-   git tag -a v0.1.1 -m "v0.1.1"
-   git push origin v0.1.1
+   git tag -a v0.2.1 -m "v0.2.1"
+   git push origin v0.2.1
    ```
 
 5. **リリース確認** — タグの push により Release ワークフローが起動する。GitHub の Actions タブで完了を見届け、[crates.io](https://crates.io/crates/lsid-downscaler) と GitHub Release の両方が更新されたことを確認する。
 
-ワークフローは `verify`(タグと `Cargo.toml` のバージョン一致 + `cargo test`)→ `build`(8 ターゲットのバイナリビルド)→ `publish`(crates.io へ publish)+ `release`(GitHub Release にバイナリを添付)の順で進行し、`publish` と `release` は並列に実行される。
+ワークフローは [cargo-dist](https://axodotdev.github.io/cargo-dist/) が生成する(設定: [`dist-workspace.toml`](dist-workspace.toml))。`plan` → `build-local-artifacts`(まず clippy とテスト、次に 8 ターゲットのバイナリビルド。Unix の成果物は cargo-binstall が自動検出する `.tar.zst` アーカイブ)→ `build-global-artifacts`(チェックサムとマニフェスト)→ `host`(GitHub Release の作成と成果物の添付)→ `publish`([`.github/workflows/publish-crates-io.yml`](.github/workflows/publish-crates-io.yml)、crates.io へ publish)の順で進行する。publish は GitHub Release の作成に成功した後にのみ実行されるため、不良ビルドが crates.io に届くことはない。
 
 > [!IMPORTANT]
 > crates.io への publish は**不可逆**です(同じバージョンの再 publish・削除はできない)。タグを push する前に、バージョン番号とリリース内容をよく確認してください。publish が失敗した場合、crates.io には何も反映されません(安全側)。

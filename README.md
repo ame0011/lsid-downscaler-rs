@@ -6,7 +6,7 @@
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white&labelColor=%23343b43)](https://conventionalcommits.org)
 ![Crates.io Version](https://img.shields.io/crates/v/lsid-downscaler?labelColor=%23343b43)
 ![Crates.io MSRV](https://img.shields.io/crates/msrv/lsid-downscaler?labelColor=%23343b43)
-![Crates.io Size (version)](https://img.shields.io/crates/size/lsid-downscaler/0.1.0?labelColor=%23343b43)
+![Crates.io Size (version)](https://img.shields.io/crates/size/lsid-downscaler/0.2.0?labelColor=%23343b43)
 ![Crates.io Downloads (latest version)](https://img.shields.io/crates/dv/lsid-downscaler?labelColor=%23343b43)
 
 **English** | [日本語](README.ja.md)
@@ -43,6 +43,12 @@ If neither is specified, the default `--scale 4` is used.
 If the aspect ratio differs from that of the original image, the image will be stretched (for example, specifying `--size 32x8` for a 64x64 input produces a 32x8 output).
 Omitting one dimension keeps the aspect ratio instead (ImageMagick style): `--size 1280x` scales the width to 1280 pixels and derives the height proportionally, and `--size x720` scales the height to 720 pixels and derives the width.
 The automatically set value for `--k` is the ceiling of the larger of the vertical and horizontal scale factors.
+
+Further quality options:
+
+- `--alpha` (default `5`): strength of the co-occurrence weighting. Larger values make the normalized co-occurrence dominate the weight; near `0` the result approaches a box average. Negative values invert the weighting (rare colours are emphasized instead of common ones), so at least `1` is recommended.
+- `--k`: overrides the automatically set neighborhood size (the paper recommends `k >= scale`).
+- `--timings`: prints per-stage timings to stderr.
 
 Input/output via pipes:
 
@@ -160,34 +166,34 @@ This is automated by [pushing a `v*` tag](.github/workflows/release.yml).
 
 **Prerequisites**: all changes intended for the release are merged into `main`, and the `CARGO_REGISTRY_TOKEN` secret (an API token with publish permission) is configured in the repository for publishing to crates.io.
 
-1. **Quality checks** — make sure all of the following pass:
+1. **Quality checks** — make sure all of the following pass (the lint policy lives in `Cargo.toml` under `[lints.rust]` / `[lints.clippy]`, so a plain `cargo clippy` already fails on any warning):
 
    ```bash
    cargo fmt --all -- --check
-   cargo clippy --all-targets -- -D warnings
+   cargo clippy --all-targets --locked
    cargo test --locked
    ```
 
 2. **Generate the changelog** — regenerate `CHANGELOG.md` from the commit history with [git-cliff](https://git-cliff.org/) (configured in `cliff.toml`). `--unreleased --tag` renders the commits since the previous tag under the version about to be released:
 
    ```bash
-   git cliff --unreleased --tag v0.1.1 -o CHANGELOG.md
+   git cliff --unreleased --tag v0.2.1 -o CHANGELOG.md
    ```
 
-   Commit the result (e.g. `docs: update CHANGELOG.md for v0.1.1`). Keep commit messages conventional: `feat`/`fix`/`perf`/`refactor`/`ci`/`revert` become changelog entries, while `docs`/`chore`/`test`/`build`/`style` are skipped. A commit can be excluded from the changelog with a trailing `changelog: ignore` footer.
+   Commit the result (e.g. `docs: update CHANGELOG.md for v0.2.1`). Keep commit messages conventional: `feat`/`fix`/`perf`/`refactor`/`ci`/`revert` become changelog entries, while `docs`/`chore`/`test`/`build`/`style` are skipped. A commit can be excluded from the changelog with a trailing `changelog: ignore` footer.
 
-3. **Bump the version** — update `version` in `Cargo.toml` to the next release (e.g. `0.1.1`). `Cargo.lock` is synced to the new version when you run `cargo check` or similar, so commit both files and push to `main`.
+3. **Bump the version** — update `version` in `Cargo.toml` to the next release (e.g. `0.2.1`). `Cargo.lock` is synced to the new version when you run `cargo check` or similar, so commit both files and push to `main`.
 
-4. **Create and push the tag** — create an annotated tag matching the `Cargo.toml` version and push it. If the tag and version do not match, the `verify` job fails and the release is aborted:
+4. **Create and push the tag** — create an annotated tag matching the `Cargo.toml` version and push it. If the tag and version do not match, the release is aborted:
 
    ```bash
-   git tag -a v0.1.1 -m "v0.1.1"
-   git push origin v0.1.1
+   git tag -a v0.2.1 -m "v0.2.1"
+   git push origin v0.2.1
    ```
 
 5. **Verify the release** — pushing the tag starts the Release workflow. Watch it complete in the GitHub Actions tab, then confirm that both [crates.io](https://crates.io/crates/lsid-downscaler) and the GitHub Release have been updated.
 
-The workflow runs `verify` (tag matches the `Cargo.toml` version + `cargo test`) → `build` (binaries for 8 targets) → `publish` (to crates.io) + `release` (GitHub Release with the binaries attached); `publish` and `release` run in parallel.
+The workflow is generated by [cargo-dist](https://axodotdev.github.io/cargo-dist/) (configuration: [`dist-workspace.toml`](dist-workspace.toml)). It runs `plan` → `build-local-artifacts` (clippy and tests first, then the binaries for the 8 targets; Unix artifacts are `.tar.zst` archives, which cargo-binstall auto-detects) → `build-global-artifacts` (checksums and manifest) → `host` (creates the GitHub Release with the artifacts attached) → `publish` ([`.github/workflows/publish-crates-io.yml`](.github/workflows/publish-crates-io.yml), to crates.io). The publish step runs only after the GitHub Release is up, so a broken build never reaches crates.io.
 
 > [!IMPORTANT]
 > Publishing to crates.io is **irreversible** (you cannot re-publish or delete a version). Double-check the version number and release contents before pushing the tag. If the publish fails, nothing is reflected on crates.io (fail-safe).
