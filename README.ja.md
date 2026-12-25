@@ -150,6 +150,10 @@ cargo install cargo-deny  # or: cargo binstall cargo-deny
 cargo deny check
 ```
 
+### ブランチ保護
+
+`main` は保護されており、pull request は **すべての CI チェック**(フォーマット、clippy、テスト、cargo-deny の依存ポリシー)が通らないとマージできない。この規則は管理者にも適用される。`main` への直接 push はゲート対象外。設定はリポジトリ設定(Settings → Branches)側にあり、バージョン管理されないため、`ci.yml` のジョブ名やテストマトリクスを変更する場合は規則側も合わせて更新すること(さもないと pull request がブロックされ続ける)。
+
 ### リリース手順
 
 [`v*` タグの push](.github/workflows/release.yml) により自動化されている。

@@ -147,6 +147,10 @@ cargo install cargo-deny  # or: cargo binstall cargo-deny
 cargo deny check
 ```
 
+### Branch protection
+
+`main` is protected: pull requests can only be merged once **all CI checks pass** (format, clippy, tests, and the cargo-deny dependency policy), and the rule applies to administrators as well. Direct pushes to `main` are not gated. The configuration lives in the repository settings (Settings → Branches) rather than in version control, so renaming CI jobs or changing the test matrix in `ci.yml` requires updating the rule to match — otherwise pull requests stay blocked.
+
 ### Release process
 
 This is automated by [pushing a `v*` tag](.github/workflows/release.yml).

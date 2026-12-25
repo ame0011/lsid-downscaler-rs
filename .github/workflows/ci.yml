@@ -12,6 +12,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Branch protection: every job below is a required status check for `main`
+# (repo settings, Branches; admins included, direct pushes unaffected). The
+# rule references each job's `name` and the Test matrix OS values verbatim,
+# so after renaming/removing a job or changing the matrix, update the rule
+# too or PRs to `main` stay blocked:
+#   gh api repos/ame0011/lsid-downscaler-rs/branches/main/protection
+
 jobs:
   format:
     name: Format check
